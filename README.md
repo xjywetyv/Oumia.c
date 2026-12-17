@@ -2,6 +2,8 @@
 
 基于"蒸馏我（强模型出数据）→ CPU LoRA 微调 → 合并 → 量化"链路产出的 Oumia 模型。全部 GGUF 格式，原版 llama.cpp 直接加载。
 
+> **模型下载**：[Hugging Face · x2jy/Oumia.c](https://huggingface.co/x2jy/Oumia.c)（gguf 二进制文件在 HF，仓库只放代码与文档）
+
 ## 模型清单
 
 | 文件 | 规格 | 体积 | 用途 |
