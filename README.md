@@ -1,0 +1,71 @@
+# Oumia.c · 手机部署模型矩阵
+
+基于"蒸馏我（强模型出数据）→ CPU LoRA 微调 → 合并 → 量化"链路产出的 Oumia 模型。全部 GGUF 格式，原版 llama.cpp 直接加载。
+
+## 模型清单
+
+| 文件 | 规格 | 体积 | 用途 |
+|---|---|---|---|
+| `oumia-pro-q3_k_m.gguf` | 3B Q3_K_M，**代码能力微调版** | 1.7 GiB | 中高端机 / 复杂代码 |
+| `oumia-3b-q3_k_m.gguf` | 3B Q3_K_M，通用版（第一轮） | 1.7 GiB | 基线对照 |
+
+> 规划中：Oumia-Mini（0.8B, ~500MB）、Oumia-Core（1B, ~700MB）—— 底座已下载，待微调。
+
+## 轮次一：性能优化 + 人设
+
+1. **性能优化**：从 Q4_K_M 重量化到 Q3_K_M，生成速度 14.58 → 20.01 t/s（+37%），体积 1.95 → 1.60 GiB。
+2. **人设植入**：改写 `tokenizer.chat_template`，默认 SystemPrompt 换成 Oumia，无需 `-sys` 即生效：
+   > You are Oumia, a concise and helpful AI assistant. Be direct.
+
+## 轮次二：代码能力蒸馏
+
+1. **数据**：由强模型（老师）编写 10 条高质量代码问答（Python/C++/排序/链表/树/图/LRU/RAII 等），SFT jsonl 格式。
+2. **工具**：拉 `qvac-fabric-llm.cpp` 的 `lora-finetuning-sft` 分支，编译出 `llama-finetune-lora`——纯 C/C++、直接吃 4bit GGUF、支持 Qwen 系。
+3. **训练**：3B 基座 + rank8 LoRA（attn_q/k/v/o）+ assistant-only loss，3 epochs，CPU 5 线程约 1 小时。验证 loss 0.83，准确率 78%。
+4. **验证**：加载 adapter 后输出带上教学数据的格式特征（思路→代码→复杂度、`mid = left + (right-left)/2` 防溢出写法）；合并后从 F16 母版量化，能力固化进权重无需挂 adapter。
+5. **人设保留**：基座自带 Oumia 人设随合并完整继承，无需重复植入。
+
+## 实测基准
+
+5 线程纯 CPU / AVX-512，prompt 64 / 生成 32 token：
+
+| 档位 | 体积 | 生成 t/s | Prompt t/s |
+|---|---|---|---|
+| Q4_K_M（原始） | 1.95 GiB | 14.58 | 107.79 |
+| Q3_K_M（本交付） | 1.60 GiB | 20.01 | 146.28 |
+| IQ3_S | 1.48 GiB | 10.74 | 157.51 |
+
+## 用法
+
+```bash
+llama-cli -m oumia-pro-q3_k_m.gguf -p "用Python实现快速排序" -n 128 -t 5
+```
+
+## 目录说明
+
+- `train/code_dataset.jsonl`：训练数据（可扩展后重训）
+- `train/oumia-code-lora.gguf`：LoRA adapter（16.91 MB，可挂基座按需加载）
+- `train/oumia-pro-merged-f16.gguf`：F16 合并母版（2.1G，用于量化其他档位）
+
+## 复现命令
+
+```bash
+# 微调
+llama-finetune-lora -m oumia-3b-q3_k_m.gguf -f code_dataset.jsonl \
+  --assistant-loss-only --lora-rank 8 --lora-alpha 16 \
+  --lora-modules "attn_q,attn_k,attn_v,attn_o" --num-epochs 3 \
+  --learning-rate 1e-4 -c 256 -b 256 -ub 256 -t 5 -fa off \
+  --output-adapter oumia-code-lora.gguf
+
+# 合并
+llama-export-lora -m oumia-3b-q3_k_m.gguf --lora oumia-code-lora.gguf -o merged-f16.gguf
+
+# 量化
+llama-quantize merged-f16.gguf oumia-pro-q3_k_m.gguf Q3_K_M 5
+```
+
+## 待办
+
+- Mini/Core 档（0.8B/1B）代码微调 —— 底座已备
+- 扩大数据集（当前仅 10 条，建议 100+ 条提升泛化）
+- 复杂推理能力（4B + thinking 模式，之前因超时未完成验证）
