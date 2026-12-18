@@ -8,12 +8,15 @@
 
 > **本地 Agent**：`agent/` 提供 Oumia-CodeMax（code + thinking 融合）双模型 + Agent 编排，codemax 当大脑、需要看图时调用 Oumia-VL 当眼睛。详见 [agent/README.md](agent/README.md)。
 
+> **原生全能识图**：`omni/` 提供 Oumia-Omni-2B（Qwen3VL-2B），模型本身就能看图+对话/写作/计算/推理，不主打代码。详见 [omni/README.md](omni/README.md)。
+
 > **模型下载**：[Hugging Face · x2jy/Oumia.c](https://huggingface.co/x2jy/Oumia.c)（gguf 二进制文件在 HF，仓库只放代码与文档）
 
 ## 模型清单
 
 | 文件 | 规格 | 体积 | 用途 |
 |---|---|---|---|
+| `Oumia-Omni-2B-Q4_K_M.gguf` | Qwen3VL-2B Q4_K_M，**原生识图 + 全能（对话/写作/计算/推理）** | 1.1G | **手机 / 全能识图**（配 `Oumia-Omni-2B-mmproj-F16.gguf`） |
 | `Oumia-codemax-4B.gguf` | Qwen3.5-4B Q4_K_M，**code+thinking 融合，原生 think** | 2.9G | **PC / AVX-512** · Agent 大脑 |
 | `Oumia-codemax-3B.gguf` | Qwen2.5-3B Q3_K_M，**code+thinking 融合，已代码微调** | 1.7G | **手机**（骁龙4 Gen1 等 8GB 机） |
 | `Oumia-Thinking-3B-Q3_K_M.gguf` | 3B Q3_K_M，**五步思考流程固化版** | 1.7 GiB | 中高端机 / 主推 |
