@@ -20,15 +20,15 @@ case "$BACKEND" in
     qwen)
         MODEL="$OUMIA_QWEN_MODEL"
         MMPROJ="$OUMIA_QWEN_MMPROJ"
-        [ -z "$MODEL" ] && MODEL="$BASE/models/qwen2.5-vl-3b-q4_k_m.gguf"
-        [ -z "$MMPROJ" ] && MMPROJ="$BASE/models/mmproj-bf16.gguf"
+        [ -z "$MODEL" ] && MODEL="$BASE/models/Oumia-Vision-3B-Q4_K_M.gguf"
+        [ -z "$MMPROJ" ] && MMPROJ="$BASE/models/Oumia-Vision-3B-mmproj-BF16.gguf"
         CTX=2048; MAXTOK=512; THREADS=4
         ;;
     moondream)
         MODEL="$OUMIA_MD_MODEL"
         MMPROJ="$OUMIA_MD_MMPROJ"
-        [ -z "$MODEL" ] && MODEL="$BASE/models/moondream2-q4_k_m.gguf"
-        [ -z "$MMPROJ" ] && MMPROJ="$BASE/models/moondream2-mmproj-f16.gguf"
+        [ -z "$MODEL" ] && MODEL="$BASE/models/Oumia-VisionLite-0.5B-Q4_K_M.gguf"
+        [ -z "$MMPROJ" ] && MMPROJ="$BASE/models/Oumia-VisionLite-0.5B-mmproj-F16.gguf"
         CTX=1024; MAXTOK=256; THREADS=4
         ;;
     *)

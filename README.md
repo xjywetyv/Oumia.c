@@ -2,6 +2,8 @@
 
 基于"蒸馏我（强模型出数据）→ CPU LoRA 微调 → 合并 → 量化"链路产出的 Oumia 模型。全部 GGUF 格式，原版 llama.cpp 直接加载。
 
+> **命名规范**：`Oumia-[类别]-[参数]-[量化档].gguf`，例：`Oumia-Code-3B-Q3_K_M.gguf`。类别：Base 通用 / Code 代码 / Thinking 思考流 / Vision 视觉 / VisionLite 轻视觉；mmproj 视觉投影器以 `-mmproj-[精度]` 结尾。
+
 > **能看图**：`vision/` 提供 Oumia-Vision（二改 llama.cpp mtmd，双视觉底座 Qwen2.5-VL / Moondream），看图自动走五步流程。详见 [vision/README.md](vision/README.md)。
 
 > **模型下载**：[Hugging Face · x2jy/Oumia.c](https://huggingface.co/x2jy/Oumia.c)（gguf 二进制文件在 HF，仓库只放代码与文档）
@@ -10,13 +12,13 @@
 
 | 文件 | 规格 | 体积 | 用途 |
 |---|---|---|---|
-| `oumia-pro-thinking.gguf` | 3B Q3_K_M，**五步思考流程固化版** | 1.7 GiB | 中高端机 / 主推 |
-| `oumia-pro-q3_k_m.gguf` | 3B Q3_K_M，代码能力微调版 | 1.7 GiB | 中高端机 / 复杂代码 |
-| `oumia-3b-q3_k_m.gguf` | 3B Q3_K_M，通用版（第一轮） | 1.7 GiB | 基线对照 |
+| `Oumia-Thinking-3B-Q3_K_M.gguf` | 3B Q3_K_M，**五步思考流程固化版** | 1.7 GiB | 中高端机 / 主推 |
+| `Oumia-Code-3B-Q3_K_M.gguf` | 3B Q3_K_M，代码能力微调版 | 1.7 GiB | 中高端机 / 复杂代码 |
+| `Oumia-Base-3B-Q3_K_M.gguf` | 3B Q3_K_M，通用版（第一轮） | 1.7 GiB | 基线对照 |
 
 ## 五步思考流程（已固化）
 
-`oumia-pro-thinking.gguf` 把以下流程写进 `tokenizer.chat_template` 的默认 system 段，每次对话自动生效，无需 `-sys` 参数：
+`Oumia-Thinking-3B-Q3_K_M.gguf` 把以下流程写进 `tokenizer.chat_template` 的默认 system 段，每次对话自动生效，无需 `-sys` 参数：
 
 1. 分析用户输入
 2. 明确用户要求
@@ -55,30 +57,30 @@
 ## 用法
 
 ```bash
-llama-cli -m oumia-pro-q3_k_m.gguf -p "用Python实现快速排序" -n 128 -t 5
+llama-cli -m Oumia-Code-3B-Q3_K_M.gguf -p "用Python实现快速排序" -n 128 -t 5
 ```
 
 ## 目录说明
 
 - `train/code_dataset.jsonl`：训练数据（可扩展后重训）
-- `train/oumia-code-lora.gguf`：LoRA adapter（16.91 MB，可挂基座按需加载）
-- `train/oumia-pro-merged-f16.gguf`：F16 合并母版（2.1G，用于量化其他档位）
+- `train/Oumia-Code-3B-LoRA.gguf`：LoRA adapter（16.91 MB，可挂基座按需加载）
+- `train/Oumia-Code-3B-F16.gguf`：F16 合并母版（2.1G，用于量化其他档位）
 
 ## 复现命令
 
 ```bash
 # 微调
-llama-finetune-lora -m oumia-3b-q3_k_m.gguf -f code_dataset.jsonl \
+llama-finetune-lora -m Oumia-Base-3B-Q3_K_M.gguf -f code_dataset.jsonl \
   --assistant-loss-only --lora-rank 8 --lora-alpha 16 \
   --lora-modules "attn_q,attn_k,attn_v,attn_o" --num-epochs 3 \
   --learning-rate 1e-4 -c 256 -b 256 -ub 256 -t 5 -fa off \
-  --output-adapter oumia-code-lora.gguf
+  --output-adapter Oumia-Code-3B-LoRA.gguf
 
 # 合并
-llama-export-lora -m oumia-3b-q3_k_m.gguf --lora oumia-code-lora.gguf -o merged-f16.gguf
+llama-export-lora -m Oumia-Base-3B-Q3_K_M.gguf --lora Oumia-Code-3B-LoRA.gguf -o Oumia-Code-3B-F16.gguf
 
 # 量化
-llama-quantize merged-f16.gguf oumia-pro-q3_k_m.gguf Q3_K_M 5
+llama-quantize Oumia-Code-3B-F16.gguf Oumia-Code-3B-Q3_K_M.gguf Q3_K_M 5
 ```
 
 ## 待办

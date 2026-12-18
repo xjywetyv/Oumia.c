@@ -52,4 +52,4 @@ cmake --build build --target llama-mtmd-cli -j5
 
 ## 与 RAG 结合
 
-看图后如需查知识库，可把 `rag/` 的检索结果作为额外上下文传给 `-p`。文本模型（Oumia-Pro）与视觉底座互补：视觉负责"看懂图"，文本+RAG 负责"深度问答"。
+看图后如需查知识库，可把 `rag/` 的检索结果作为额外上下文传给 `-p`。文本模型（Oumia-Code / Oumia-Thinking）与视觉底座互补：视觉负责"看懂图"，文本+RAG 负责"深度问答"。

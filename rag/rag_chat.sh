@@ -1,10 +1,10 @@
 #!/bin/sh
 # Oumia RAG 问答：检索知识库 -> 注入 prompt -> llama-cli 推理
 # 用法: ./rag_chat.sh "你的问题" [模型路径]
-# 模型默认 ../oumia-pro-q3_k_m.gguf
+# 模型默认 ../Oumia-Code-3B-Q3_K_M.gguf
 
 Q="$1"
-MODEL="${2:-../oumia-pro-q3_k_m.gguf}"
+MODEL="${2:-../Oumia-Code-3B-Q3_K_M.gguf}"
 CLI="${LLAMA_CLI:-../../research/llama.cpp-ref/build/bin/llama-cli}"
 DIR=$(dirname "$0")
 
