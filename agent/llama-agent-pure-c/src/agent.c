@@ -24,6 +24,9 @@ struct agent {
     jval * steps;
     int n_gen_total;
     int n_prompt_total;
+    llama_token * sys_tok;
+    int n_sys;
+    int sys_valid;
 };
 
 static int64_t now_ms(void) {
@@ -79,40 +82,50 @@ static char * build_grammar(const registry * r) {
     return g;
 }
 
-static char * build_prompt(agent * a, const char * instruction) {
+static char * build_system(agent * a) {
     char * desc = reg_describe(a->reg);
-    size_t cap = 16384 + strlen(instruction) * 2 + strlen(desc);
+    size_t cap = 8192 + strlen(desc);
     char * ss = malloc(cap); ss[0] = 0;
-    size_t len = 0;
-#define APPEND(...) do { int n = snprintf(ss + len, cap - len, __VA_ARGS__); if (n > 0) len += n; if (len >= cap) { cap *= 2; ss = realloc(ss, cap); } } while (0)
-    APPEND("You are an AI agent. You execute tasks by CALLING TOOLS, never by guessing.\n"
-           "CRITICAL: if the task needs information you cannot know from the instruction alone "
-           "(files, system state, computation, time), you MUST call a tool FIRST. "
-           "Only answer AFTER a tool observation gives you the facts.\n"
+    snprintf(ss, cap,
+           "You are an AI agent. Execute tasks by CALLING TOOLS, never by guessing.\n"
+           "If the task needs information you cannot know (files, system, computation, time), "
+           "call a tool FIRST; answer only AFTER an observation gives you the facts.\n"
            "Reply with exactly ONE JSON object, no markdown, no extra text.\n\n"
-           "Available tools:\n%s\n"
-           "Reply format (exact key order):\n"
-           "- call tool: {\"thought\":\"<reasoning>\",\"args\":{<parameters>},\"tool\":\"<name>\"}\n"
-           "- finish:    {\"thought\":\"<reasoning>\",\"answer\":\"<final answer>\"}\n"
-           "IMPORTANT: match tool to parameter:\n"
-           "- run command / list files -> shell {\"command\":\"...\"}\n"
+           "Tools:\n%s\n"
+           "Format (exact key order):\n"
+           "- call: {\"thought\":\"<why>\",\"args\":{<params>},\"tool\":\"<name>\"}\n"
+           "- done: {\"thought\":\"<why>\",\"answer\":\"<final answer>\"}\n"
+           "Match tool to args:\n"
+           "- command/list -> shell {\"command\":\"...\"}\n"
            "- arithmetic -> calculate {\"expression\":\"...\"}\n"
            "- open file -> read_file {\"path\":\"...\"}\n"
-           "- save content -> write_file {\"path\":\"...\",\"content\":\"...\"}\n"
-           "- current date/time -> get_time {}\n\n"
+           "- save file -> write_file {\"path\":\"...\",\"content\":\"...\"}\n"
+           "- time -> get_time {}\n\n"
            "Example:\n"
            "User: what time is it?\n"
-           "Assistant: {\"thought\":\"I need to run the date command.\",\"args\":{\"command\":\"date\"},\"tool\":\"shell\"}\n"
+           "Assistant: {\"thought\":\"Run date.\",\"args\":{\"command\":\"date\"},\"tool\":\"shell\"}\n"
            "Observation: Fri Dec 18 10:00:00 UTC 2026\n"
-           "Assistant: {\"thought\":\"The command returned the time.\",\"answer\":\"The time is Fri Dec 18 10:00:00 UTC 2026.\"}\n\n"
-           "TASK: %s\n\n", desc, instruction);
-    if (a->history && a->history[0]) {
-        APPEND("HISTORY (steps already taken):\n%s\n", a->history);
-    }
-    APPEND("Now output the single next JSON object:");
-#undef APPEND
+           "Assistant: {\"thought\":\"Got time.\",\"answer\":\"The time is Fri Dec 18 10:00:00 UTC 2026.\"}\n\n", desc);
     free(desc);
     return ss;
+}
+
+static char * build_dynamic(const char * instruction, const char * history) {
+    size_t cap = 2048 + strlen(instruction) * 2 + (history ? strlen(history) : 0);
+    char * ss = malloc(cap);
+    int n = snprintf(ss, cap, "TASK: %s\n\n", instruction);
+    if (history && history[0]) snprintf(ss + n, cap - n, "HISTORY:\n%s\n", history);
+    strcat(ss, "Now output the single next JSON object:");
+    return ss;
+}
+
+static void tokenize_list(const llama_vocab_t * v, const char * text, llama_token ** toks, int * n) {
+    int cap = 8192;
+    *toks = malloc(cap * sizeof(llama_token));
+    int k = llama_tokenize(v, text, (int32_t) strlen(text), *toks, cap, true, true);
+    if (k < 0) { *toks = realloc(*toks, (-k) * sizeof(llama_token)); k = llama_tokenize(v, text, (int32_t) strlen(text), *toks, -k, true, true); }
+    if (k < 0) k = 0;
+    *n = k;
 }
 
 static int piece_to_str(const llama_vocab_t * v, llama_token t, char * out, size_t cap) {
@@ -146,26 +159,38 @@ static int is_complete(const char * s) {
     j_free(v); return ok;
 }
 
-static int generate(agent * a, const char * prompt, char ** out, int * n_prompt, int * n_gen) {
-    int tcap = 8192;
-    llama_token * toks = (llama_token *) malloc(tcap * sizeof(llama_token));
-    int ntok = llama_tokenize(a->vocab, prompt, (int32_t) strlen(prompt), toks, tcap, true, true);
-    if (ntok < 0) {
-        tcap = -ntok;
-        toks = (llama_token *) realloc(toks, tcap * sizeof(llama_token));
-        ntok = llama_tokenize(a->vocab, prompt, (int32_t) strlen(prompt), toks, tcap, true, true);
-    }
-    if (ntok <= 0) { free(toks); return 0; }
-    *n_prompt = ntok;
+static int generate(agent * a, const char * dyn_prompt, char ** out, int * n_prompt, int * n_gen) {
+    llama_token * dyn = NULL; int ndyn = 0;
+    tokenize_list(a->vocab, dyn_prompt, &dyn, &ndyn);
+    if (ndyn <= 0) { free(dyn); return 0; }
 
-    llama_memory_clear(llama_get_memory(a->ctx), true);
+    llama_memory_t mem = llama_get_memory(a->ctx);
+    int64_t td0 = now_ms();
     int bs = a->cfg.n_threads_batch > 0 ? a->cfg.n_threads_batch : 256;
-    for (int i = 0; i < ntok; i += bs) {
-        int len = ntok - i < bs ? ntok - i : bs;
-        llama_batch b = llama_batch_get_one(toks + i, (int32_t) len);
-        if (llama_decode(a->ctx, b) != 0) { free(toks); return 0; }
+    int first = !a->sys_valid;
+
+    if (first) {
+        llama_memory_clear(mem, true);
+        int64_t ts = now_ms();
+        for (int i = 0; i < a->n_sys; i += bs) {
+            int len = a->n_sys - i < bs ? a->n_sys - i : bs;
+            llama_batch b = llama_batch_get_one(a->sys_tok + i, (int32_t) len);
+            if (llama_decode(a->ctx, b) != 0) { free(dyn); return 0; }
+        }
+        a->sys_valid = 1;
+        if (getenv("AGENT_PROF")) fprintf(stderr, "[prof] decode system %d tokens (cached): %lld ms\n", a->n_sys, (long long)(now_ms()-ts));
+    } else {
+        llama_memory_seq_rm(mem, 0, a->n_sys, -1);
     }
-    free(toks);
+
+    for (int i = 0; i < ndyn; i += bs) {
+        int len = ndyn - i < bs ? ndyn - i : bs;
+        llama_batch b = llama_batch_get_one(dyn + i, (int32_t) len);
+        if (llama_decode(a->ctx, b) != 0) { free(dyn); return 0; }
+    }
+    free(dyn);
+    *n_prompt = ndyn;
+    if (getenv("AGENT_PROF")) fprintf(stderr, "[prof] decode dynamic %d tokens: %lld ms\n", ndyn, (long long)(now_ms()-td0));
 
     llama_sampler_chain_params_t sp = llama_sampler_chain_default_params();
     sp.no_perf = true;
@@ -194,6 +219,7 @@ static int generate(agent * a, const char * prompt, char ** out, int * n_prompt,
         if (llama_decode(a->ctx, b) != 0) break;
     }
     llama_sampler_free(smpl);
+    if (getenv("AGENT_PROF")) fprintf(stderr, "[prof] generate %d tokens: %lld ms\n", gen, (long long)(now_ms()-td0-gen*0));
     *n_gen = gen;
     if (!is_complete(buf)) { free(buf); return 0; }
     *out = buf;
@@ -216,6 +242,9 @@ agent * agent_new(const agent_cfg * cfg, registry * reg) {
     if (!a->ctx) { fprintf(stderr, "failed to create context\n"); llama_model_free(a->model); free(a); return NULL; }
     a->grammar = build_grammar(reg);
     a->steps = j_new_arr();
+    char * sys = build_system(a);
+    tokenize_list(a->vocab, sys, &a->sys_tok, &a->n_sys);
+    free(sys);
     return a;
 }
 
@@ -227,7 +256,7 @@ void agent_set_event_cb(agent * a, event_cb cb, void * userdata) {
 
 void agent_free(agent * a) {
     if (!a) return;
-    j_free(a->steps); free(a->grammar); free(a->history);
+    j_free(a->steps); free(a->grammar); free(a->history); free(a->sys_tok);
     if (a->ctx) llama_free(a->ctx);
     if (a->model) llama_model_free(a->model);
     free(a);
@@ -242,7 +271,7 @@ char * agent_run(agent * a, const char * instruction, jval ** trajectory_out, in
 
     for (int step = 1; step <= a->cfg.max_steps; step++) {
         int64_t ts = now_ms();
-        char * prompt = build_prompt(a, instruction);
+        char * prompt = build_dynamic(instruction, a->history);
         char * raw = NULL; int np = 0, ng = 0;
         if (!generate(a, prompt, &raw, &np, &ng)) {
             final = strdup("ERROR: failed to produce a valid action");
@@ -298,7 +327,11 @@ char * agent_run(agent * a, const char * instruction, jval ** trajectory_out, in
     int total_ms = (int)(now_ms() - t0);
     if (steps_out) *steps_out = (int) j_len(a->steps);
     if (ms_out) *ms_out = total_ms;
-    if (trajectory_out) *trajectory_out = a->steps;
-    emit(a, EV_DONE, (int) j_len(a->steps), final, NULL, NULL, NULL, final, total_ms);
+    int step_count = (int) j_len(a->steps);
+    if (trajectory_out) {
+        *trajectory_out = a->steps;
+        a->steps = j_new_arr();
+    }
+    emit(a, EV_DONE, step_count, final, NULL, NULL, NULL, final, total_ms);
     return final;
 }
