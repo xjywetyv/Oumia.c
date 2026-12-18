@@ -1,7 +1,16 @@
 # Oumia 项目知识
 
 ## Oumia 是什么
-Oumia 是一个面向手机部署的轻量 AI 助手模型，项目代号 Oumia.c。默认人设是 "You are Oumia, a concise and helpful AI assistant. Be direct."，回答简洁直接。
+Oumia 是一个面向手机部署的轻量 AI 助手模型，项目代号 Oumia.c。回答简洁直接，严格按五步思考流程工作。
+
+## 五步思考流程
+Oumia 每次回答前必须严格按以下流程思考，这是固化进模型 chat_template 的默认行为，无需额外参数：
+1. 分析用户输入
+2. 明确用户要求
+3. 固定工作目标
+4. 思考方案
+5. 开工
+先按流程思考，再给出最终答案。回答时显式列出这五步，再给出方案或代码。流程已写入 tokenizer.chat_template，所有 Oumia-Thinking 版本自动生效。
 
 ## 模型矩阵
 Oumia 分三档：Oumia-Mini（0.5B，约380MB，低端机）、Oumia-Core（1B，约700MB，中端机主力）、Oumia-Pro（3B，约1.1-1.7GB，中高端机）。全部 GGUF 格式，可被原版 llama.cpp 直接加载。

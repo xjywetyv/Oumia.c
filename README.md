@@ -8,8 +8,21 @@
 
 | 文件 | 规格 | 体积 | 用途 |
 |---|---|---|---|
-| `oumia-pro-q3_k_m.gguf` | 3B Q3_K_M，**代码能力微调版** | 1.7 GiB | 中高端机 / 复杂代码 |
+| `oumia-pro-thinking.gguf` | 3B Q3_K_M，**五步思考流程固化版** | 1.7 GiB | 中高端机 / 主推 |
+| `oumia-pro-q3_k_m.gguf` | 3B Q3_K_M，代码能力微调版 | 1.7 GiB | 中高端机 / 复杂代码 |
 | `oumia-3b-q3_k_m.gguf` | 3B Q3_K_M，通用版（第一轮） | 1.7 GiB | 基线对照 |
+
+## 五步思考流程（已固化）
+
+`oumia-pro-thinking.gguf` 把以下流程写进 `tokenizer.chat_template` 的默认 system 段，每次对话自动生效，无需 `-sys` 参数：
+
+1. 分析用户输入
+2. 明确用户要求
+3. 固定工作目标
+4. 思考方案
+5. 开工
+
+验证：问"用Python写个冒泡排序"，模型先显式列出五步，再给代码。知识库 `rag/kb/oumia.md` 也同步加入该流程，检索可命中。
 
 > 规划中：Oumia-Mini（0.8B, ~500MB）、Oumia-Core（1B, ~700MB）—— 底座已下载，待微调。
 
