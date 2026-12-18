@@ -1,0 +1,162 @@
+# llama.cpp Agent · 纯 C 版（下载即用）
+
+> **零 C++ 依赖的 Agent 框架**：核心引擎、JSON、工具集、HTTP 服务全部纯 C 实现，SIMD 加速 JSON 扫描。
+> 原生适配 [Oumia 模型矩阵](https://github.com/xjywetyv/Oumia.c)。AI 能自主调用工具执行真实指令。
+
+---
+
+## 一、30 秒跑起来
+
+```bash
+cd agent/llama-agent-pure-c
+
+# 方式 1：命令行 Agent（自动下载模型，首跑约 1.7G）
+./scripts/bootstrap.sh "what time is it? use a tool"
+
+# 方式 2：Web 调试盘 + API
+./scripts/serve.sh          # 然后打开 http://localhost:8080/
+```
+
+首次运行自动从 HuggingFace 下载 `oumia-3b-q3_k_m.gguf`，之后秒开。预编译二进制 + 动态库已包含在 `bin/`，**无需编译**。
+
+---
+
+## 二、为什么是纯 C
+
+| 层 | 实现 | 依赖 |
+|---|---|---|
+| JSON 解析/生成 | `json.c` 手写 | 纯 C + SSE2 intrinsics |
+| Agent 引擎 | `agent.c` 直接调 `llama.h` C API | 纯 C |
+| 工具集（15个） | `tools.c` | 纯 C |
+| HTTP 服务 + SSE | `server.c` 手写 socket | 纯 C (POSIX) |
+| CLI | `main.c` | 纯 C |
+
+**验证**：`libagent-c-core.a` 里 0 个 `std::` 符号——Agent 代码是真正的纯 C。
+底层 `llama.cpp` 是 C++ 实现（提供 C API），所以运行时仍会链接 `libllama.so`（ unavoidable）；但 Agent 框架本身零 C++ 依赖，方便移植到移动端、静态链接、嵌入式场景。
+
+**SIMD 加速落点**：`json.c` 的空白扫描用 SSE2 `_mm_cmpeq_epi8` + `_mm_movemask_epi8` 批量跳过空白（x86-64 基线保证支持），有标量回退。
+> 说明：矩阵乘等推理热点在 ggml 里已是手写 AVX512 汇编；Agent 层是逻辑/IO 密集，整段塞汇编收益极低，故 SIMD 只用在能真受益的 JSON 扫描。
+
+---
+
+## 三、实测（Oumia-3B-Q3_K_M，5线程 AVX512）
+
+```
+任务: what time is it? use a tool
+💭 思考: To determine the current time, I should use the get_time tool.
+🔧 调用: get_time({"timeout":10})
+📋 结果: 2026-12-18 21:54:54 CST
+💭 思考: The current time is 2026-12-18 21:54:54 CST.
+✅ 答案: The current time is 2026-12-18 21:54:54 CST.
+```
+
+- Agent 工具调用闭环：✅ 2 步收敛
+- GBNF grammar 协议：✅ 输出严格 JSON，完全兼容 Oumia
+- API `/v1/chat/completions`：✅ 标准 OpenAI 格式 + `agent.trajectory`
+- 静态库 `std::` 符号数：**0**
+
+---
+
+## 四、内置工具（15个）
+
+| 工具 | 参数 | 功能 |
+|---|---|---|
+| `shell` | `command` | 执行 shell 命令 |
+| `read_file` / `write_file` | `path` / `path,content` | 读写文件（限 /workspace） |
+| `list_dir` | `path,max` | 列目录 |
+| `search_files` | `pattern,path,max` | glob 文件名搜索 |
+| `grep` | `pattern,path,ext,max` | 内容搜索 |
+| `run_python` | `code` | 执行 Python |
+| `http_get` | `url,timeout` | HTTP GET |
+| `hash` | `path\|text,algo` | md5/sha256 |
+| `env` | `name` | 查询环境变量 |
+| `git_status` | `path` | git 状态+日志 |
+| `json_parse` | `text,key` | JSON 解析/提取 |
+| `system_info` | — | 系统信息 |
+| `calculate` | `expression` | 表达式计算 |
+| `get_time` | — | 当前时间 |
+
+新增工具：在 `src/tools.c` 的 `reg_init()` 里加一行 `ADD(...)`，实现函数签名 `tresult fn(const char * args_json)`。
+
+---
+
+## 五、API 端点
+
+```bash
+curl -X POST http://localhost:8080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"messages":[{"role":"user","content":"what time is it?"}]}'
+# 加 "stream":true 得到 SSE 实时轨迹
+
+curl http://localhost:8080/health        # 健康检查（runtime: pure-c）
+curl http://localhost:8080/v1/tools      # 工具清单
+curl http://localhost:8080/api/stats     # 统计
+curl http://localhost:8080/api/events    # SSE 实时事件流
+```
+
+调试盘：`http://localhost:8080/`（深色响应式，实时渲染思考→调用→结果→答案）
+
+---
+
+## 六、直接用二进制
+
+```bash
+export LD_LIBRARY_PATH=$PWD/bin:$LD_LIBRARY_PATH
+
+# 单次指令
+./bin/agent-c-cli -m models/oumia-3b-q3_k_m.gguf -t 4 "list the files in /workspace"
+
+# 交互模式
+./bin/agent-c-cli -m models/oumia-3b-q3_k_m.gguf -t 4 -i
+
+# 参数
+-t N              线程数（手机/小核用 4）
+--max-steps N     最多工具步数（默认8）
+--temp F          温度（默认0.2）
+--no-grammar      关闭 grammar（不推荐）
+-q                静默模式
+```
+
+---
+
+## 七、从源码编译
+
+需要 llama.cpp 源码树（含 `include/llama.h` 和编译好的 libllama）：
+
+```bash
+# 把 src/ 放到 llama.cpp/tools/agent-c/
+cd /path/to/llama.cpp
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=ON -DGGML_LTO=ON
+cmake --build build -j --target agent-c-cli agent-c-server
+```
+
+`src/CMakeLists.txt` 只链接 `llama`（C API），不依赖 `llama-common`/`cpp-httplib`。
+
+---
+
+## 八、Oumia 模型适配
+
+原生适配 [Oumia 矩阵](https://github.com/xjywetyv/Oumia.c)（qwen2/qwen3/qwen3vl GGUF）：
+
+```bash
+./scripts/fetch-model.sh base         # 通用版 3B（默认）
+./scripts/fetch-model.sh thinking     # 五步思考版
+./scripts/fetch-model.sh code         # 代码版
+./scripts/fetch-model.sh codemax3b    # Agent 大脑
+./scripts/fetch-model.sh all          # 全部
+```
+
+Vision/Omni 多模态模型需 mmproj 投影器（本包 fetch 脚本已含 vision 的 mmproj），看图走 `llama-mtmd-cli`。Agent 自动工具调用为纯文本协议。
+
+---
+
+## 九、运行要求与安全
+
+- **系统**：Linux x86-64（Ubuntu 22.04 编译，glibc 2.35+），需 AVX512（`-march=native`）
+- **模型**：脚本自动下载，或 `LLAMA_MODEL` 指定路径
+- **安全**：`shell` 工具有真实执行权限，路径工具限 `/workspace`；仅本地/可信环境使用，对外暴露需加鉴权+白名单
+- **串行**：API 单实例串行（大模型推理特性）
+
+---
+
+*纯 C 核心 · SIMD JSON 扫描 · 零 C++ 依赖 · 原生适配 Oumia · 下载即用*
