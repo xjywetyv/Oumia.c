@@ -10,14 +10,19 @@
 ```bash
 cd agent/llama-agent-pure-c
 
-# 方式 1：命令行 Agent（自动下载模型，首跑约 1.7G）
-./scripts/bootstrap.sh "what time is it? use a tool"
+# 推荐：智能快速入口（常驻守护 + 热调用）
+./scripts/ask.sh "what time is it? use a tool"
+./scripts/ask.sh --status      # 查看守护进程
+./scripts/ask.sh --stop        # 停止守护进程
 
-# 方式 2：Web 调试盘 + API
-./scripts/serve.sh          # 然后打开 http://localhost:8080/
+# 其他入口
+./scripts/bootstrap.sh "..."   # 单次独立运行（每次冷启动）
+./scripts/serve.sh             # Web 调试盘 + API，打开 http://localhost:8080/
 ```
 
-首次运行自动从 HuggingFace 下载 `oumia-3b-q3_k_m.gguf`，之后秒开。预编译二进制 + 动态库已包含在 `bin/`，**无需编译**。
+首次运行自动下载模型并启动常驻守护进程（约 20s）。之后**每次调用走热路径，约 5s**（不是每次都重载 1.7G 模型）。预编译二进制 + 动态库已包含在 `bin/`，**无需编译**。
+
+> **为什么用 ask.sh**：直接跑 `agent-c-cli` 每次都是新进程，要重新加载模型 + 重建计算图，单次约 45s。`ask.sh` 自动拉起一个常驻 `agent-c-server`，并对固定的 system 提示词做 **KV cache 前缀复用**——模型只加载一次、system 提示词只 prefill 一次，后续所有调用复用。首次 ~23s，之后稳定 ~5s（快一个数量级）。
 
 ---
 
@@ -54,6 +59,21 @@ cd agent/llama-agent-pure-c
 - GBNF grammar 协议：✅ 输出严格 JSON，完全兼容 Oumia
 - API `/v1/chat/completions`：✅ 标准 OpenAI 格式 + `agent.trajectory`
 - 静态库 `std::` 符号数：**0**
+
+### 速度优化（本轮）
+
+| 方式 | 单次耗时 | 说明 |
+|---|---|---|
+| `agent-c-cli` 单次指令 | ~45s | 每次新进程，重载模型 + 重建计算图 + 全量 prefill |
+| `ask.sh` 首次（含加载） | ~23s | KV 前缀复用：system 提示词只 prefill 一次 |
+| `ask.sh` 后续热调用 | **~5s** | daemon 常驻 + system KV 复用，只 decode 增量 |
+
+优化手段：
+1. **修复 double-free**：`agent_run` 交出 trajectory 所有权后重建 `a->steps`，server 连续请求不再崩溃（此前第 2 次请求必崩）。
+2. **KV cache 前缀复用**：system 提示词（工具描述+规则+示例，约 610 token）固定不变，首次 decode 后保留其 KV，后续 step / 请求用 `llama_memory_seq_rm(mem,0,n_sys,-1)` 清掉增量部分、复用前缀，只 prefill 新的 TASK/HISTORY。Step2 从 20s → 1.9s。
+3. **常驻守护 + 瘦客户端**：`ask.sh` 自动管理 daemon，首次加载后所有调用走 HTTP 热路径。
+
+用 `AGENT_PROF=1` 可查看各阶段耗时分解（默认关闭，零开销）。
 
 ---
 
