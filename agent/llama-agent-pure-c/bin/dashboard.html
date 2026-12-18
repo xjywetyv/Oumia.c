@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>llama.cpp Agent · 调试盘</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2333; --border:#30363d;
+    --fg:#e6edf3; --mut:#8b949e; --accent:#58a6ff; --green:#3fb950;
+    --amber:#d29922; --red:#f85149; --purple:#bc8cff; --cyan:#39c5cf;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,"Segoe UI",monospace,Sans-serif;font-size:14px}
+  header{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;background:var(--panel)}
+  header h1{font-size:16px;margin:0;font-weight:700}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--mut);box-shadow:0 0 0 0 rgba(63,185,80,.4)}
+  .dot.on{background:var(--green);animation:pulse 2s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(63,185,80,.5)}70%{box-shadow:0 0 0 8px rgba(63,185,80,0)}100%{box-shadow:0 0 0 0 rgba(63,185,80,0)}}
+  .status{color:var(--mut);font-size:12px;margin-left:auto}
+  .wrap{display:grid;grid-template-columns:1fr 320px;gap:16px;padding:16px;max-width:1500px;margin:0 auto}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+  .card h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:0;padding:10px 14px;border-bottom:1px solid var(--border);background:var(--panel2)}
+  .pad{padding:14px}
+
+  /* 输入区 */
+  .inputrow{display:flex;gap:8px}
+  textarea{flex:1;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--fg);padding:10px 12px;font:inherit;resize:vertical;min-height:52px;outline:none}
+  textarea:focus{border-color:var(--accent)}
+  button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:0 18px;font-weight:700;cursor:pointer;font-size:14px}
+  button:hover{filter:brightness(1.1)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .presets button{background:var(--panel2);color:var(--mut);border:1px solid var(--border);padding:5px 10px;font-size:12px;font-weight:400;border-radius:20px}
+  .presets button:hover{color:var(--fg);border-color:var(--accent)}
+
+  /* 时间线 */
+  #timeline{max-height:560px;overflow:auto;padding:14px}
+  .ev{position:relative;padding:0 0 16px 30px;border-left:2px solid var(--border);margin-left:8px}
+  .ev:last-child{border-left-color:transparent}
+  .ev .ic{position:absolute;left:-11px;top:-2px;width:20px;height:20px;border-radius:50%;background:var(--panel2);border:2px solid var(--mut);display:flex;align-items:center;justify-content:center;font-size:10px}
+  .ev.thought .ic{border-color:var(--purple);color:var(--purple)}
+  .ev.tool_call .ic{border-color:var(--amber);color:var(--amber)}
+  .ev.observation .ic{border-color:var(--cyan);color:var(--cyan)}
+  .ev.answer .ic{border-color:var(--green);color:var(--green)}
+  .ev.error .ic{border-color:var(--red);color:var(--red)}
+  .ev .lbl{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
+  .ev.thought .lbl{color:var(--purple)}
+  .ev.tool_call .lbl{color:var(--amber)}
+  .ev.observation .lbl{color:var(--cyan)}
+  .ev.answer .lbl{color:var(--green)}
+  .ev.error .lbl{color:var(--red)}
+  .ev .msg{color:var(--fg);white-space:pre-wrap;word-break:break-all;background:var(--panel2);padding:8px 10px;border-radius:6px;font-size:13px}
+  .ev .meta{color:var(--mut);font-size:11px;margin-top:4px}
+  code{color:var(--amber)}
+
+  .empty{color:var(--mut);text-align:center;padding:40px 10px}
+
+  /* 侧栏 */
+  .tool{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px}
+  .tool:last-child{border:0}
+  .tool .n{color:var(--accent);font-weight:600}
+  .tool .d{color:var(--mut);font-size:11px}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .stat{background:var(--panel2);border-radius:8px;padding:12px;text-align:center}
+  .stat .v{font-size:22px;font-weight:700;color:var(--accent)}
+  .stat .k{font-size:11px;color:var(--mut);margin-top:4px}
+  .bar{height:6px;background:var(--bg);border-radius:3px;overflow:hidden;margin-top:8px}
+  .bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--green));width:0;transition:width .3s}
+  .toast{position:fixed;bottom:20px;right:20px;background:var(--panel2);border:1px solid var(--border);padding:10px 16px;border-radius:8px;font-size:12px;opacity:0;transform:translateY(10px);transition:.3s;pointer-events:none}
+  .toast.show{opacity:1;transform:none}
+</style>
+</head>
+<body>
+<header>
+  <span class="dot" id="dot"></span>
+  <h1>llama.cpp Agent · 调试盘</h1>
+  <span class="status" id="status">连接中…</span>
+</header>
+
+<div class="wrap">
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div class="card">
+      <h2>指令控制台</h2>
+      <div class="pad">
+        <div class="inputrow">
+          <textarea id="prompt" placeholder="给 Agent 下指令，例如：what time is it? use a tool"></textarea>
+          <button id="run">执行</button>
+        </div>
+        <div class="presets" id="presets"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>执行轨迹 · 实时</h2>
+      <div id="timeline"><div class="empty">暂无执行记录。输入指令并点击「执行」。</div></div>
+    </div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div class="card">
+      <h2>可用工具</h2>
+      <div class="pad" id="tools"><div class="empty">加载中…</div></div>
+    </div>
+
+    <div class="card">
+      <h2>运行统计</h2>
+      <div class="pad">
+        <div class="stats">
+          <div class="stat"><div class="v" id="s_req">0</div><div class="k">请求数</div></div>
+          <div class="stat"><div class="v" id="s_tool">0</div><div class="k">工具调用</div></div>
+          <div class="stat"><div class="v" id="s_tok">0</div><div class="k">生成 token</div></div>
+          <div class="stat"><div class="v" id="s_ms">0</div><div class="k">累计耗时 ms</div></div>
+        </div>
+        <div class="bar"><i id="bar"></i></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>API 端点</h2>
+      <div class="pad" style="font-size:12px;color:var(--mut);line-height:1.9">
+        <div><code>POST /v1/chat/completions</code></div>
+        <div><code>GET&nbsp; /v1/tools</code></div>
+        <div><code>GET&nbsp; /health</code></div>
+        <div><code>GET&nbsp; /api/events</code> (SSE)</div>
+        <div><code>GET&nbsp; /api/stats</code></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const ESC = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'};
+const esc = s => String(s).replace(/[&<>\"]/g, c => ESC[c]);
+
+function toast(msg){
+  const t=$('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+// 预设指令
+const PRESETS = [
+  "what time is it? use a tool",
+  "list the files in /workspace",
+  "calculate 123 * 456 using a tool",
+  "tell me the system info"
+];
+PRESETS.forEach(p=>{
+  const b=document.createElement('button'); b.textContent=p;
+  b.onclick=()=>{ $('prompt').value=p; $('prompt').focus(); };
+  $('presets').appendChild(b);
+});
+
+// 加载工具列表
+async function loadTools(){
+  try{
+    const r = await fetch('/v1/tools'); const j = await r.json();
+    $('tools').innerHTML = j.data.map(t=>`<div class="tool"><span class="n">${esc(t.name)}</span></div>`).join('') || '<div class="empty">无工具</div>';
+  }catch(e){ $('tools').innerHTML='<div class="empty">加载失败</div>'; }
+}
+
+// 加载统计
+async function loadStats(){
+  try{
+    const r = await fetch('/api/stats'); const j = await r.json();
+    $('s_req').textContent=j.requests; $('s_tool').textContent=j.tool_calls;
+    $('s_tok').textContent=j.total_gen_tokens; $('s_ms').textContent=j.total_ms;
+    $('bar').style.width = Math.min(100, (j.tool_calls*12)%100)+'%';
+  }catch(e){}
+}
+
+// SSE 事件订阅
+let es;
+function connect(){
+  es = new EventSource('/api/events');
+  es.onopen = ()=>{ $('dot').classList.add('on'); $('status').textContent='已连接 · 实时'; };
+  es.onmessage = e => {
+    let d; try{ d=JSON.parse(e.data); }catch(_){ return; }
+    handleEvent(d);
+  };
+  es.onerror = ()=>{ $('dot').classList.remove('on'); $('status').textContent='重连中…'; };
+}
+
+const ICONS={thought:'💭',tool_call:'🔧',observation:'📋',answer:'✅',error:'⚠️',start:'🚀',done:'🏁'};
+const LABELS={thought:'思考',tool_call:'工具调用',observation:'执行结果',answer:'最终答案',error:'错误',start:'任务开始',done:'完成'};
+let running=false;
+
+function handleEvent(d){
+  const tl=$('timeline');
+  if(d.type==='start'){
+    if(tl.querySelector('.empty')) tl.innerHTML='';
+    running=true; $('run').disabled=true; $('run').textContent='执行中…';
+  }
+  if(d.type==='done'||d.type==='error'){
+    running=false; $('run').disabled=false; $('run').textContent='执行';
+    loadStats();
+  }
+  if(d.type==='start'||d.type==='done') return; // 起止不画卡片
+
+  const div=document.createElement('div');
+  div.className='ev '+d.type;
+  let msg=d.message||'';
+  if(d.type==='tool_call' && d.tool) msg = esc(d.tool)+'('+esc(d.args||'')+')';
+  if(d.type==='answer' && d.answer) msg = d.answer;
+  const meta = d.duration_ms ? `<div class="meta">${d.step} · ${d.duration_ms} ms</div>` : (d.step?`<div class="meta">step ${d.step}</div>`:'');
+  div.innerHTML = `<div class="ic">${ICONS[d.type]||'•'}</div>
+     <div class="lbl">${LABELS[d.type]||d.type}</div>
+     <div class="msg">${esc(msg)}</div>${meta}`;
+  tl.appendChild(div);
+  tl.scrollTop=tl.scrollHeight;
+}
+
+// 执行指令
+$('run').onclick = async ()=>{
+  const p=$('prompt').value.trim();
+  if(!p){ toast('请输入指令'); return; }
+  $('timeline').innerHTML='';
+  toast('已提交指令');
+  try{
+    const r=await fetch('/v1/chat/completions',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({messages:[{role:'user',content:p}],stream:false})
+    });
+    const j=await r.json();
+    if(j.choices && j.choices[0].message) toast('完成: '+j.choices[0].message.content.slice(0,40));
+  }catch(e){ toast('请求失败'); }
+};
+$('prompt').addEventListener('keydown',e=>{
+  if(e.key==='Enter' && (e.ctrlKey||e.metaKey)){ e.preventDefault(); $('run').click(); }
+});
+
+loadTools(); loadStats(); connect();
+setInterval(loadStats, 5000);
+</script>
+</body>
+</html>
