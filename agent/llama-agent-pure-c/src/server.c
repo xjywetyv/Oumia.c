@@ -115,6 +115,7 @@ static void handle_chat(int fd, const char * body, int stream) {
     pthread_mutex_unlock(&g_lock);
 
     if (stream) {
+        j_free(traj);
         char hdr[256];
         int n = snprintf(hdr, sizeof(hdr),
             "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n");
