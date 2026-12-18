@@ -9,6 +9,8 @@ HF="https://huggingface.co/x2jy/Oumia.c/resolve/main/oumia-3b-q3_k_m.gguf"
 
 export LD_LIBRARY_PATH="$BIN:${LD_LIBRARY_PATH:-}"
 
+bash "$(dirname "$0")/link-libs.sh"
+
 if [ ! -s "$MODEL" ]; then
     echo "[↓] 首次运行，下载 Oumia-3B 模型 (1.7G)..."
     mkdir -p "$(dirname "$MODEL")"
