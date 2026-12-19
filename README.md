@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="logo/oumia-logo-256.png" alt="Oumia" width="120">
+</p>
+
 # Oumia.c · 手机部署模型矩阵
 
 基于"蒸馏我（强模型出数据）→ CPU LoRA 微调 → 合并 → 量化"链路产出的 Oumia 模型。全部 GGUF 格式，原版 llama.cpp 直接加载。
