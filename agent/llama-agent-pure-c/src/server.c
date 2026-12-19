@@ -18,6 +18,7 @@
 static registry g_reg;
 static agent_cfg g_cfg;
 static agent * g_agent = NULL;
+static skill_store g_skills;
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static int g_req = 0, g_tool_calls = 0, g_tokens = 0, g_total_ms = 0;
 
@@ -40,6 +41,46 @@ static void http_resp(int fd, int code, const char * ctype, const char * body) {
         code, reason, ctype, strlen(body));
     send_all(fd, hdr, n);
     send_all(fd, body, strlen(body));
+}
+
+static void resp_json(int fd, int code, const char * json) {
+    http_resp(fd, code, "application/json", json);
+}
+
+static void handle_skills(int fd, const char * method, const char * path, const char * body) {
+    if (!strcmp(method, "GET") && !strcmp(path, "/v1/skills")) {
+        char * j = skills_list_json(&g_skills);
+        resp_json(fd, 200, j); free(j); return;
+    }
+    if (!strcmp(method, "POST") && !strcmp(path, "/v1/skills/install")) {
+        jval * o = body ? j_parse(body) : NULL;
+        const char * name = o ? j_str(j_get(o, "name")) : NULL;
+        const char * content = o ? j_str(j_get(o, "content")) : NULL;
+        if (!name || !content) { resp_json(fd, 400, "{\"ok\":false,\"msg\":\"name and content required\"}"); if(o)j_free(o); return; }
+        skill_result r = skills_install(&g_skills, name, content);
+        agent_set_skills(g_agent, &g_skills);
+        jval * res = j_new_obj(); j_obj_set(res, "ok", j_new_bool(r.ok)); j_obj_set(res, "msg", j_new_str(r.msg ? r.msg : ""));
+        char * out = j_dump(res, 0); resp_json(fd, r.ok ? 200 : 400, out); free(out); j_free(res);
+        free(r.msg); j_free(o); return;
+    }
+    if (!strcmp(method, "POST") && !strcmp(path, "/v1/skills/remove")) {
+        jval * o = body ? j_parse(body) : NULL;
+        const char * name = o ? j_str(j_get(o, "name")) : NULL;
+        if (!name) { resp_json(fd, 400, "{\"ok\":false,\"msg\":\"name required\"}"); if(o)j_free(o); return; }
+        skill_result r = skills_remove(&g_skills, name);
+        agent_set_skills(g_agent, &g_skills);
+        jval * res = j_new_obj(); j_obj_set(res, "ok", j_new_bool(r.ok)); j_obj_set(res, "msg", j_new_str(r.msg ? r.msg : ""));
+        char * out = j_dump(res, 0); resp_json(fd, r.ok ? 200 : 400, out); free(out); j_free(res);
+        free(r.msg); j_free(o); return;
+    }
+    if (!strcmp(method, "GET") && strncmp(path, "/v1/skills/", 11) == 0) {
+        const char * name = path + 11;
+        char * b = skills_get_body(&g_skills, name);
+        if (!b) { resp_json(fd, 404, "{\"error\":\"skill not found\"}"); return; }
+        jval * res = j_new_obj(); j_obj_set(res, "name", j_new_str(name)); j_obj_set(res, "body", j_new_str(b));
+        char * out = j_dump(res, 0); resp_json(fd, 200, out); free(out); j_free(res); free(b); return;
+    }
+    resp_json(fd, 404, "{\"error\":\"not found\"}");
 }
 
 static void serve_dashboard(int fd) {
@@ -193,6 +234,17 @@ static void handle_client(void * arg) {
         http_resp(fd, 200, "application/json", b);
     } else if (!strcmp(method, "GET") && (strcmp(path, "/") == 0 || strcmp(path, "/index.html") == 0)) {
         serve_dashboard(fd);
+    } else if (strncmp(path, "/v1/skills", 10) == 0) {
+        char * body = NULL;
+        if (!strcmp(method, "POST")) {
+            char * q = strstr(req, "\r\n\r\n");
+            if (q) {
+                size_t blen = n - (size_t)(q + 4 - req);
+                if (blen > 0) { body = malloc(blen + 1); memcpy(body, q + 4, blen); body[blen] = 0; }
+            }
+        }
+        handle_skills(fd, method, path, body);
+        free(body);
     } else if (!strcmp(method, "POST") && !strcmp(path, "/v1/chat/completions")) {
         char * q = strstr(req, "\r\n\r\n");
         char * body = NULL;
@@ -236,6 +288,12 @@ int main(int argc, char ** argv) {
     printf("[*] pure-C Agent API loading model: %s\n", model);
     g_agent = agent_new(&g_cfg, &g_reg);
     if (!g_agent) return 1;
+
+    const char * skill_dir = getenv("DSH_SKILLS_DIR");
+    if (!skill_dir) skill_dir = "./skills";
+    skills_init(&g_skills, skill_dir);
+    agent_set_skills(g_agent, &g_skills);
+    printf("[*] skills: %d (from %s)\n", g_skills.n, skill_dir);
 
     int srv = socket(AF_INET, SOCK_STREAM, 0);
     int yes = 1; setsockopt(srv, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
