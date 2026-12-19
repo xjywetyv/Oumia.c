@@ -1,4 +1,5 @@
 #include "tools.h"
+#include "skills.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,6 +11,9 @@
 
 #define WS "/workspace"
 
+static skill_store * g_skills = NULL;
+void tools_set_skills(skill_store * st) { g_skills = st; }
+
 tresult t_ok(const char * s) { tresult r = {1, strdup(s ? s : "")}; return r; }
 tresult t_err(const char * s) { tresult r = {0, strdup(s ? s : "")}; return r; }
 
@@ -19,9 +23,9 @@ static char * js(const char * args, const char * key, const char * def) {
     if (v) {
         jval * f = j_get(v, key);
         const char * s = j_str(f);
-        out = s ? strdup(s) : strdup(def);
+        out = s ? strdup(s) : (def ? strdup(def) : NULL);
         j_free(v);
-    } else out = strdup(def);
+    } else out = def ? strdup(def) : NULL;
     return out;
 }
 
@@ -245,10 +249,38 @@ static tresult tool_json_parse(const char * a) {
     free(text); free(key); j_free(v); return t_ok(out);
 }
 
+static tresult tool_skill(const char * args) {
+    if (!g_skills) return t_err("skill store not initialized");
+    char * name = js(args, "name", NULL);
+    if (!name || !*name) {
+        char * cat = skills_catalog(g_skills);
+        free(name);
+        return t_ok(cat ? cat : "no skills installed");
+    }
+    dskill * sk = skills_find(g_skills, name);
+    if (!sk) {
+        char m[256]; snprintf(m, sizeof(m), "skill not found: %s", name);
+        free(name); return t_err(m);
+    }
+    if (sk->disable_model_invocation) {
+        char m[256]; snprintf(m, sizeof(m), "skill '%s' is not model-invocable (user can load via /%s)", name, name);
+        free(name); return t_err(m);
+    }
+    char * body = skills_get_body(g_skills, name);
+    free(name);
+    if (!body) return t_err("failed to read skill body");
+    size_t cap = strlen(body) + 128;
+    char * out = malloc(cap);
+    snprintf(out, cap, "<skill_content name=\"%s\">\n%s\n</skill_content>", sk->name, body);
+    free(body);
+    tresult r = t_ok(out); free(out); return r;
+}
+
 void reg_init(registry * r) {
     r->n = 0;
 #define ADD(NM, DS, PM, FN) do { tool_t * t = &r->items[r->n++]; t->name = NM; t->desc = DS; t->params = PM; t->fn = FN; } while (0)
     ADD("shell", "Run a shell command in /workspace. Use for listing, running programs, git, etc.", "{\"command\":\"string\"}", tool_shell);
+    ADD("skill", "Load a skill's full instructions by name. Call this when a task matches an available skill listed in the system prompt. Omit name to list skills.", "{\"name\":\"string\"}", tool_skill);
     ADD("read_file", "Read a text file under /workspace.", "{\"path\":\"string\"}", tool_read_file);
     ADD("write_file", "Write content to a file under /workspace.", "{\"path\":\"string\",\"content\":\"string\"}", tool_write_file);
     ADD("list_dir", "List files and directories with type and size.", "{\"path\":\"string\",\"max\":number}", tool_list_dir);
