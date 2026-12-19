@@ -27,6 +27,7 @@ struct agent {
     llama_token * sys_tok;
     int n_sys;
     int sys_valid;
+    skill_store * skills;
 };
 
 static int64_t now_ms(void) {
@@ -107,6 +108,15 @@ static char * build_system(agent * a) {
            "Observation: Fri Dec 18 10:00:00 UTC 2026\n"
            "Assistant: {\"thought\":\"Got time.\",\"answer\":\"The time is Fri Dec 18 10:00:00 UTC 2026.\"}\n\n", desc);
     free(desc);
+    if (a->skills) {
+        char * cat = skills_catalog(a->skills);
+        if (cat) {
+            size_t need = strlen(ss) + strlen(cat) + 1;
+            if (need > cap) { cap = need; ss = realloc(ss, cap); }
+            strcat(ss, cat);
+            free(cat);
+        }
+    }
     return ss;
 }
 
@@ -246,6 +256,17 @@ agent * agent_new(const agent_cfg * cfg, registry * reg) {
     tokenize_list(a->vocab, sys, &a->sys_tok, &a->n_sys);
     free(sys);
     return a;
+}
+
+void agent_set_skills(agent * a, skill_store * st) {
+    if (!a) return;
+    a->skills = st;
+    tools_set_skills(st);
+    a->sys_valid = 0;
+    char * sys = build_system(a);
+    free(a->sys_tok);
+    tokenize_list(a->vocab, sys, &a->sys_tok, &a->n_sys);
+    free(sys);
 }
 
 void agent_set_event_cb(agent * a, event_cb cb, void * userdata) {
