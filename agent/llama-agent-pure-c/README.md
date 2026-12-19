@@ -116,6 +116,19 @@ curl http://localhost:8080/api/events    # SSE 实时事件流
 
 调试盘：`http://localhost:8080/`（深色响应式，实时渲染思考→调用→结果→答案）
 
+### 控制台 UI（纯 C 渲染）
+
+`http://localhost:8080/` 的控制台页面本身就是 **C 程序渲染出来的**——HTML 被切成 HEAD/BODY/SCRIPT 三段 C 字符串数组（`src/ui/page_data.h`），服务端 `oumia_page_render()` 逐字节拼出完整页面吐给浏览器，无任何静态 HTML 文件依赖。
+
+页面视觉（微斜科技风、内嵌 woff2 字体、全中文、三栏布局、手机适配）来自一份独立的 C 页面项目，已整合进本仓库并改造为**真实可用**：
+
+- 输入框发送 → `fetch POST /v1/chat/completions` (`stream:true`)
+- SSE 事件实时渲染：思考 `.think` → 工具调用 `.tool`（含参数）→ 结果 → 答案 `.lead`
+- 右侧"运行轨迹"时间线同步记录每步事件与耗时
+- 从 `/health` 拉取工具数/运行时信息显示
+
+浏览器端到端实测通过（零 JS 错误，完整渲染工具调用轨迹）。要改页面内容，改 `src/ui/` 后重新生成 `page_data.h` 即可。
+
 ---
 
 ## 六、直接用二进制
@@ -150,7 +163,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=ON -DGGML_LTO=ON
 cmake --build build -j --target agent-c-cli agent-c-server
 ```
 
-`src/CMakeLists.txt` 只链接 `llama`（C API），不依赖 `llama-common`/`cpp-httplib`。
+`src/CMakeLists.txt` 只链接 `llama`（C API），不依赖 `llama-common`/`cpp-httplib`。`src/ui/` 是纯 C 页面渲染模块（含内嵌页面数据的 `page_data.h`），一并放入即可；`server.c` 用 `open_memstream` 把页面渲染到内存后发送，因此需要 glibc/Linux（非 Windows）。
 
 ---
 
