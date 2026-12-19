@@ -2,6 +2,7 @@
 #define AC_TOOLS_H
 
 #include "json.h"
+#include "skills.h"
 
 typedef struct { int ok; char * out; } tresult;
 
@@ -21,6 +22,7 @@ typedef struct {
     int n;
 } registry;
 
+void tools_set_skills(skill_store * st);
 void reg_init(registry * r);
 tool_t * reg_find(registry * r, const char * name);
 tresult  reg_call(registry * r, const char * name, const char * args);
