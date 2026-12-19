@@ -57,7 +57,11 @@ int main(int argc, char ** argv) {
     if (!interactive && !instruction) { fprintf(stderr, "error: missing instruction\n"); usage(argv[0]); return 1; }
 
     registry reg; reg_init(&reg);
+    skill_store skills;
+    const char * skill_dir = getenv("DSH_SKILLS_DIR");
+    skills_init(&skills, skill_dir ? skill_dir : "./skills");
     agent * a = agent_new(&cfg, &reg);
+    agent_set_skills(a, &skills);
     if (!a) return 1;
 
     if (interactive) {
@@ -77,5 +81,6 @@ int main(int argc, char ** argv) {
         free(ans);
     }
     agent_free(a);
+    skills_free(&skills);
     return 0;
 }
