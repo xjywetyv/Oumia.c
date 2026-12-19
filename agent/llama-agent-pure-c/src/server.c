@@ -1,4 +1,6 @@
+#define _GNU_SOURCE
 #include "agent.h"
+#include "ui/oumia_page.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -38,6 +40,22 @@ static void http_resp(int fd, int code, const char * ctype, const char * body) {
         code, reason, ctype, strlen(body));
     send_all(fd, hdr, n);
     send_all(fd, body, strlen(body));
+}
+
+static void serve_dashboard(int fd) {
+    char * buf = NULL; size_t sz = 0;
+    FILE * mem = open_memstream(&buf, &sz);
+    if (!mem) { http_resp(fd, 500, "text/plain", "render failed"); return; }
+    oumia_page_render(mem);
+    fclose(mem);
+    if (!buf) { http_resp(fd, 500, "text/plain", "render failed"); return; }
+    char hdr[256];
+    int n = snprintf(hdr, sizeof(hdr),
+        "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %zu\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n",
+        sz);
+    send_all(fd, hdr, n);
+    send_all(fd, buf, sz);
+    free(buf);
 }
 
 static const char * ev_name(evtype t) {
@@ -106,6 +124,13 @@ static void handle_chat(int fd, const char * body, int stream) {
     j_free(req);
     instruction = instruction_owned;
 
+    if (stream) {
+        char hdr[256];
+        int hn = snprintf(hdr, sizeof(hdr),
+            "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n");
+        send_all(fd, hdr, hn);
+    }
+
     pthread_mutex_lock(&g_lock);
     g_req++;
     agent_set_event_cb(g_agent, stream ? on_event : NULL, &fd);
@@ -116,10 +141,6 @@ static void handle_chat(int fd, const char * body, int stream) {
 
     if (stream) {
         j_free(traj);
-        char hdr[256];
-        int n = snprintf(hdr, sizeof(hdr),
-            "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n");
-        send_all(fd, hdr, n);
         jval * chunk = j_new_obj();
         j_obj_set(chunk, "id", j_new_str("chatcmpl-agent"));
         j_obj_set(chunk, "object", j_new_str("chat.completion.chunk"));
@@ -127,7 +148,7 @@ static void handle_chat(int fd, const char * body, int stream) {
         jval * delta = j_new_obj(); j_obj_set(delta, "delta", msg); j_obj_set(delta, "finish_reason", j_new_str("stop"));
         jval * choices = j_new_arr(); j_arr_push(choices, delta); j_obj_set(chunk, "choices", choices);
         char * cj = j_dump(chunk, 0); j_free(chunk);
-        char line[32768]; n = snprintf(line, sizeof(line), "data: %s\n\n", cj); send_all(fd, line, n);
+        char line[32768]; int n = snprintf(line, sizeof(line), "data: %s\n\n", cj); send_all(fd, line, n);
         send_all(fd, "data: [DONE]\n\n", 14);
         free(cj);
     } else {
@@ -171,13 +192,7 @@ static void handle_client(void * arg) {
         char b[512]; snprintf(b, sizeof(b), "{\"requests\":%d,\"tool_calls\":%d,\"total_ms\":%d,\"runtime\":\"pure-c\"}", g_req, g_tool_calls, g_total_ms);
         http_resp(fd, 200, "application/json", b);
     } else if (!strcmp(method, "GET") && (strcmp(path, "/") == 0 || strcmp(path, "/index.html") == 0)) {
-        FILE * f = fopen("tools/agent-c/dashboard.html", "rb");
-        if (!f) { http_resp(fd, 404, "text/plain", "dashboard.html not found"); }
-        else {
-            fseek(f, 0, SEEK_END); long sz = ftell(f); fseek(f, 0, SEEK_SET);
-            char * b = malloc(sz + 1); size_t k = fread(b, 1, sz, f); b[k] = 0; fclose(f);
-            http_resp(fd, 200, "text/html; charset=utf-8", b); free(b);
-        }
+        serve_dashboard(fd);
     } else if (!strcmp(method, "POST") && !strcmp(path, "/v1/chat/completions")) {
         char * q = strstr(req, "\r\n\r\n");
         char * body = NULL;
