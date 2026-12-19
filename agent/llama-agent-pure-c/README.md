@@ -77,11 +77,12 @@ cd agent/llama-agent-pure-c
 
 ---
 
-## 四、内置工具（15个）
+## 四、内置工具（16个）
 
 | 工具 | 参数 | 功能 |
 |---|---|---|
 | `shell` | `command` | 执行 shell 命令 |
+| `skill` | `name` | 按名加载技能完整指令（省略 name 则列出技能） |
 | `read_file` / `write_file` | `path` / `path,content` | 读写文件（限 /workspace） |
 | `list_dir` | `path,max` | 列目录 |
 | `search_files` | `pattern,path,max` | glob 文件名搜索 |
@@ -112,9 +113,40 @@ curl http://localhost:8080/health        # 健康检查（runtime: pure-c）
 curl http://localhost:8080/v1/tools      # 工具清单
 curl http://localhost:8080/api/stats     # 统计
 curl http://localhost:8080/api/events    # SSE 实时事件流
+
+# 技能（DSH SKILL.md 格式）
+curl http://localhost:8080/v1/skills                          # 列出已装技能
+curl http://localhost:8080/v1/skills/code-review              # 读某技能正文
+curl -X POST http://localhost:8080/v1/skills/install -H "Content-Type: application/json" \
+  -d '{"name":"my-skill","content":"---\nname: my-skill\ndescription: 何时使用...\n---\n# 指令"}'   # 安装
+curl -X POST http://localhost:8080/v1/skills/remove -H "Content-Type: application/json" \
+  -d '{"name":"my-skill"}'                                    # 卸载
 ```
 
 调试盘：`http://localhost:8080/`（深色响应式，实时渲染思考→调用→结果→答案）
+
+### 技能系统（标准 DSH SKILL.md 格式）
+
+支持 [DeepSeek Harness 的 SKILL 规范](https://dshdocs.com/faqs/what-is-a-skill-in-deepseek-harness)：一个技能就是带 YAML frontmatter 的 Markdown 文件，两种形态：
+
+```
+skills/<name>/SKILL.md    # 目录包（推荐，可带 references/ scripts/ assets/）
+skills/<name>.md          # 扁平文件
+```
+
+**frontmatter 规则**（首行 `---`，到下一个 `---`）：
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| `name` | ✅ | 小写 kebab-case：`^[a-z0-9]+(-[a-z0-9]+)*$` |
+| `description` | ✅ | 非空；模型据此判断何时加载 |
+| `whenToUse` | 否 | 额外触发说明 |
+| `metadata` | 否 | 任意映射（version/source） |
+| `disable-model-invocation` | 否 | `true` 时模型不会自动加载 |
+| `user-invocable` | 否 | 是否出现在用户命令面板 |
+
+catalog（所有技能的 name+description）在会话开始时注入 system prompt；模型需要时用 `skill` 工具按名加载正文，正文以 `<skill_content>` 包裹返回。无效技能会被静默跳过（name 不合法 / description 为空 / YAML 错误）。
+
+技能目录默认 `./skills`,可用环境变量 `DSH_SKILLS_DIR` 覆盖。随包附带 `code-review`、`summarize` 两个标准示例。UI 左侧栏可图形化安装/卸载/查看技能。
 
 ### 控制台 UI（纯 C 渲染）
 
@@ -122,12 +154,14 @@ curl http://localhost:8080/api/events    # SSE 实时事件流
 
 页面视觉（微斜科技风、内嵌 woff2 字体、全中文、三栏布局、手机适配）来自一份独立的 C 页面项目，已整合进本仓库并改造为**真实可用**：
 
+- **全部占位已清除**：无假会话、假文件、假终端、假模式按钮——所有内容来自真实 API
+- 左侧栏 = 技能面板：从 `/v1/skills` 加载，可安装（粘贴 DSH SKILL.md）、卸载、查看详情
 - 输入框发送 → `fetch POST /v1/chat/completions` (`stream:true`)
 - SSE 事件实时渲染：思考 `.think` → 工具调用 `.tool`（含参数）→ 结果 → 答案 `.lead`
-- 右侧"运行轨迹"时间线同步记录每步事件与耗时
-- 从 `/health` 拉取工具数/运行时信息显示
+- 右侧"运行轨迹"时间线同步记录每步事件；"技能详情"显示 frontmatter + 正文
+- 顶部/欢迎区从 `/health` 拉取真实工具数/技能数/运行时信息
 
-浏览器端到端实测通过（零 JS 错误，完整渲染工具调用轨迹）。要改页面内容，改 `src/ui/` 后重新生成 `page_data.h` 即可。
+浏览器端到端实测通过（零 JS 错误，技能安装/详情/对话全链路）。要改页面内容，改 `src/ui/` 后重新生成 `page_data.h` 即可。
 
 ---
 
@@ -163,7 +197,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=ON -DGGML_LTO=ON
 cmake --build build -j --target agent-c-cli agent-c-server
 ```
 
-`src/CMakeLists.txt` 只链接 `llama`（C API），不依赖 `llama-common`/`cpp-httplib`。`src/ui/` 是纯 C 页面渲染模块（含内嵌页面数据的 `page_data.h`），一并放入即可；`server.c` 用 `open_memstream` 把页面渲染到内存后发送，因此需要 glibc/Linux（非 Windows）。
+`src/CMakeLists.txt` 只链接 `llama`（C API），不依赖 `llama-common`/`cpp-httplib`。`skills.c/.h` 是纯 C 技能加载器；`src/ui/` 是纯 C 页面渲染模块（含内嵌页面数据的 `page_data.h`），一并放入即可；`server.c` 用 `open_memstream` 把页面渲染到内存后发送，因此需要 glibc/Linux（非 Windows）。技能目录 `skills/` 需随程序一起部署（`DSH_SKILLS_DIR` 可覆盖路径）。
 
 ---
 
