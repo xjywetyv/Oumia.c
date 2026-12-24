@@ -22,6 +22,7 @@
 |---|---|---|---|
 | `Oumia-Omni-3B-Q4_K_M.gguf` | Qwen2.5-VL-3B Q4_K_M，**原生识图 + 全能，质量更强** | 1.8G | **手机 / 全能识图主力**（配 `Oumia-Omni-3B-mmproj-BF16.gguf`） |
 | `Oumia-Omni-2B-Q4_K_M.gguf` | Qwen3VL-2B Q4_K_M，**原生识图 + 全能，速度更快** | 1.1G | 手机轻量档（配 `Oumia-Omni-2B-mmproj-F16.gguf`） |
+| `Oumia-codemax2-3B.gguf` | Qwen2.5-3B Q3_K_M，**全能 + 6 个可调模板参数** | 1.7G | **手机 / 全能可调**（详见 [codemax2-params.md](codemax2-params.md)） |
 | `Oumia-codemax-4B.gguf` | Qwen3.5-4B Q4_K_M，**code+thinking 融合，原生 think** | 2.9G | **PC / AVX-512** · Agent 大脑 |
 | `Oumia-codemax-3B.gguf` | Qwen2.5-3B Q3_K_M，**code+thinking 融合，已代码微调** | 1.7G | **手机**（骁龙4 Gen1 等 8GB 机） |
 | `Oumia-Thinking-3B-Q3_K_M.gguf` | 3B Q3_K_M，**五步思考流程固化版** | 1.7 GiB | 中高端机 / 主推 |
