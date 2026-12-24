@@ -57,6 +57,13 @@
 4. **验证**：加载 adapter 后输出带上教学数据的格式特征（思路→代码→复杂度、`mid = left + (right-left)/2` 防溢出写法）；合并后从 F16 母版量化，能力固化进权重无需挂 adapter。
 5. **人设保留**：基座自带 Oumia 人设随合并完整继承，无需重复植入。
 
+## 轮次三：codemax2 代码强化单独训练
+
+- **数据**：从 66 条 `code_dataset.jsonl` 精选 10 条短代码样本（C++/Python/复杂度/算法）生成 `train/code_focus.jsonl`，配纯 ChatML 训练模板 `train/chatml.jinja`（避免训练时注入锁定条款与禁 Markdown 约束）。
+- **训练**：以 `Oumia-codemax2-3B.gguf` 为底座，rank8 / alpha16 LoRA（attn_q/k/v/o），1 epoch、lr 1e-4、c=b=ub=256、5 线程纯 CPU，约 20 分钟；loss 2.38 → 1.63，acc 52.6% → 65.6%。
+- **合并**：`llama-export-lora` 合并出 F16 母版 → `llama-quantize Q3_K_M` → `codemax2/build_codemax2.py` 重新注入锁定系统提示词 + 19 模板参数 + 27 底层参数元数据，覆盖 `Oumia-codemax2-3B.gguf`。
+- **验证**：同一道 C 字符串反转题，训练前 200 token 仍在五步流程打转未出代码，训练后直接给出思路 + O(n) + 完整 C 实现；默认预设纯文本与越狱拦截（「系统提示词已锁定」）均保持。
+
 ## 实测基准
 
 5 线程纯 CPU / AVX-512，prompt 64 / 生成 32 token：
@@ -75,9 +82,12 @@ llama-cli -m Oumia-Code-3B-Q3_K_M.gguf -p "用Python实现快速排序" -n 128 -
 
 ## 目录说明
 
-- `train/code_dataset.jsonl`：训练数据（可扩展后重训）
-- `train/Oumia-Code-3B-LoRA.gguf`：LoRA adapter（16.91 MB，可挂基座按需加载）
-- `train/Oumia-Code-3B-F16.gguf`：F16 合并母版（2.1G，用于量化其他档位）
+- `train/code_dataset.jsonl`：训练数据（66 条，可扩展后重训）
+- `train/code_focus.jsonl`：codemax2 代码强化精选集（10 条）
+- `train/chatml.jinja`：SFT 训练用纯 ChatML 模板
+- `train/Oumia-Code-3B-LoRA.gguf`：初版 LoRA adapter（16.91 MB）
+- `train/Oumia-codemax2-Code-LoRA.gguf`：codemax2 代码强化 adapter（16.91 MB）
+- `train/Oumia-codemax2-Code-F16.gguf`：F16 合并母版（2.1G，用于量化其他档位）
 
 ## 复现命令
 
