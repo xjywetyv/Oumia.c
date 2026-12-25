@@ -11,7 +11,7 @@ if [ "${1:-}" = "--list" ]; then
 fi
 
 case "$PRESET" in
-  phone)    : "${OM_CTX:=2048}" "${OM_TEMP:=0.7}" "${OM_TOP_P:=0.9}" "${OM_THREADS:=4}" "${OM_THREADS_BATCH:=4}" "${OM_UBATCH_SIZE:=256}" ;;
+  phone)    : "${OM_CTX:=2048}" "${OM_TEMP:=0.7}" "${OM_TOP_P:=0.9}" "${OM_THREADS:=4}" "${OM_THREADS_BATCH:=4}" "${OM_UBATCH_SIZE:=256}" "${OM_CACHE_TYPE_K:=q8_0}" "${OM_CACHE_TYPE_V:=q8_0}" "${OM_FLASH_ATTN:=on}" ;;
   fast)     : "${OM_CTX:=2048}" "${OM_TEMP:=0.6}" "${OM_TOP_K:=20}" "${OM_THREADS:=8}" "${OM_FLASH_ATTN:=on}" ;;
   balanced) : "${OM_CTX:=4096}" "${OM_TEMP:=0.7}" "${OM_TOP_P:=0.9}" "${OM_THREADS:=8}" ;;
   code)

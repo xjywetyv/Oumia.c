@@ -81,6 +81,15 @@
 - **改造**：`codemax2/build_codemax2.py` 升级为直接读源 GGUF 模板、自动识别 `You are Qwen...` 与旧 `你是 Oumia-CodeMax...` 两种默认 system 串，注入锁定条款 + 19/27 参数；旧版留档 `train/Oumia-codemax2-3B.legacy.gguf`。
 - **验证**：口号/身份、越狱拦截、五步流程、kwargs 覆盖全部生效；LRU 缓存等代码题给出更专业的哈希表+双向链表实现，约 21-22 t/s。
 
+## 轮次六：全链路优化 + imatrix 再压缩（智商不变）
+
+- **优化清单**：
+  1. 模板空白精简（渲染输出零变化）；phone 预设启用 `q8_0` KV cache + `flash-attn`（运行内存减半、速度持平），默认值同步写入 GGUF `oumia.runtime.defaults`
+  2. 用 150 条 Magicoder 代码 + 66 条中文问答做校准语料，FP16 母版生成 imatrix（`calibration.txt` → `imatrix-fp16.dat`，120 chunks）
+  3. 对比 IQ3_XS / Q3_K_S / Q2_K 等档：IQ3_XS 虽小 150MB 但生成速度掉 42%（12 vs 20 t/s），淘汰；`Q3_K_S + imatrix + output Q6_K + embd Q4_K` 速度持平、智商对照通过，采用
+- **结果**：1644 → 1554 MiB（省 90 MiB / -5.5%），435 张量、5750 字符模板、6 个 `oumia.*` 元数据全保留；口号/身份、越狱拦截、五步流程、LRU 代码、kwargs 覆盖全部通过，约 20 t/s。
+- **留档**：`train/oss/Oumia-codemax2-3B.q3km.gguf`（压缩前 Q3_K_M）、`train/oss/imatrix-fp16.dat`、`train/oss/calibration.txt`。
+
 ## 实测基准
 
 5 线程纯 CPU / AVX-512，prompt 64 / 生成 32 token：

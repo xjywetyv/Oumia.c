@@ -61,7 +61,7 @@
 | `OM_XTC_PROBABILITY` | `--xtc-probability` | 0.0 | `OM_SAMPLERS` | `--samplers` | 默认链 |
 | `OM_GRAMMAR_FILE` | `--grammar-file` | 空 | `OM_KWARGS` | `--chat-template-kwargs` | `{}` |
 
-元数据默认值写入 GGUF `oumia.runtime.defaults`；预设档位写入 `oumia.runtime.presets`。
+元数据默认值写入 GGUF `oumia.runtime.defaults`；预设档位写入 `oumia.runtime.presets`。phone 预设默认 `q8_0` KV cache + `flash-attn on`，运行内存减半、速度持平。
 
 ## 四、预设档位
 
