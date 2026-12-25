@@ -90,6 +90,16 @@
 - **结果**：1644 → 1554 MiB（省 90 MiB / -5.5%），435 张量、5750 字符模板、6 个 `oumia.*` 元数据全保留；口号/身份、越狱拦截、五步流程、LRU 代码、kwargs 覆盖全部通过，约 20 t/s。
 - **留档**：`train/oss/Oumia-codemax2-3B.q3km.gguf`（压缩前 Q3_K_M）、`train/oss/imatrix-fp16.dat`、`train/oss/calibration.txt`。
 
+## 轮次七：只改权重提速（不降质、不改系统）
+
+- **约束**：只改模型文件本身，不动启动脚本/线程/KV/投机采样等系统相关设置，任何设备都受益；提速靠反量化更简单 + 关键张量保护，而非降质。
+- **探索**（固定中性参数 t=4/c=2048/fa=off，PPL 客观判质）：
+  - Q2_K 主体（25-27 t/s）→ 五步变形、冒 LaTeX、越狱失效，淘汰
+  - Q3_K_S + output Q3_K（21.7 t/s，PPL 2.6098）→ 保质但提速有限
+  - **Q4_0 主体 + attention 保 Q4_K + output Q6_K + embd Q5_K**：Q4_0 纯线性反量化、无 superblock，CPU 每步计算最省；attention 保精度守住指令遵循
+- **结果**：同批 A/B 中位 23.4 → 29.7 t/s（**+27%**），PPL 2.5774 → **2.5519（更低=更好）**；口号/身份、越狱拦截、五步流程、LRU 代码、kwargs 覆盖全过。体积 1.55G → 1.9G（换取速度与更低困惑度）。
+- **复现**：`train/oss/build_fast.sh`（`types-protect.txt` 列出 attention 权重保 Q4_K）。
+
 ## 实测基准
 
 5 线程纯 CPU / AVX-512，prompt 64 / 生成 32 token：

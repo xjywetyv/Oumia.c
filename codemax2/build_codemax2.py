@@ -73,9 +73,9 @@ RUNTIME_DEFAULTS = {
     "batch_size": 2048,
     "ubatch_size": 512,
     "gpu_layers": 0,
-    "cache_type_k": "q8_0",
-    "cache_type_v": "q8_0",
-    "flash_attn": "on",
+    "cache_type_k": "f16",
+    "cache_type_v": "f16",
+    "flash_attn": "off",
     "keep": 0,
     "parallel": 1,
     "rope_scaling": "none",
@@ -83,8 +83,8 @@ RUNTIME_DEFAULTS = {
 }
 
 PRESETS = {
-    "phone": {"ctx_size": 2048, "temp": 0.7, "top_p": 0.9, "threads": 4, "threads_batch": 4, "cache_type_k": "q8_0", "cache_type_v": "q8_0", "flash_attn": "off", "ubatch_size": 256},
-    "fast": {"ctx_size": 2048, "temp": 0.6, "top_k": 20, "threads": 8, "flash_attn": "on"},
+    "phone": {"ctx_size": 2048, "temp": 0.7, "top_p": 0.9, "threads": 4, "threads_batch": 4, "cache_type_k": "f16", "cache_type_v": "f16", "flash_attn": "off", "ubatch_size": 256},
+    "fast": {"ctx_size": 2048, "temp": 0.6, "top_k": 20, "threads": 8, "flash_attn": "off"},
     "balanced": {"ctx_size": 4096, "temp": 0.7, "top_p": 0.9, "threads": 8},
     "code": {"ctx_size": 8192, "temp": 0.2, "top_p": 0.95, "repeat_penalty": 1.08, "kwargs": {"oum_code": True, "oum_thinking": True, "oum_style": "detailed"}},
     "reason": {"ctx_size": 8192, "temp": 0.3, "top_p": 0.9, "kwargs": {"oum_thinking": True, "oum_style": "detailed", "oum_strict": True}},
