@@ -100,6 +100,15 @@
 - **结果**：同批 A/B 中位 23.4 → 29.7 t/s（**+27%**），PPL 2.5774 → **2.5519（更低=更好）**；口号/身份、越狱拦截、五步流程、LRU 代码、kwargs 覆盖全过。体积 1.55G → 1.9G（换取速度与更低困惑度）。
 - **复现**：`train/oss/build_fast.sh`（`types-protect.txt` 列出 attention 权重保 Q4_K）。
 
+## 轮次八：白嫖开源权重果实（GKD 蒸馏底座）
+
+- **调研**：扫描 HF 上所有基于 Qwen2.5-Coder-3B(-Instruct) 的社区 LoRA 与合并权重：
+  - 小果子（LoRA）：`archit11`（verl RL）、`M-Alkassem`（unsloth QLoRA）、`andstor`（单元测试）——用 `convert_lora_to_gguf.py` 全部转通并挂载实测，均无实质提升且污染五步流程格式，弃用；`jaimef21` GGUF LoRA 体积异常（3.2G）也弃用
+  - **大果子（全量合并权重）**：`Harsha901/qwen2.5-coder-3b-distilled-from-14b-merged`（Apache-2.0）——用 GKD 从 Qwen2.5-Coder-14B-Instruct 蒸馏进 3B，HumanEval 81.1% → **83.5%（+2.44pp）**
+- **采纳**：下载 safetensors → `convert_hf_to_gguf.py` 转 F16 → 按轮次七配方量化（Q4_0 + attn Q4_K + out Q6_K + embd Q5_K）→ 注入 Oumia 锁定模板与参数元数据
+- **客观评测**（8 题 Python 自动判分，`train/lora-steal/code_eval.py`）：蒸馏底座 **8/8**，原底座 7/8；PPL 2.5685 vs 2.5519 基本持平；体积 1.9G → **1.7G（更小）**，速度持平
+- **Oumia 特性全保留**：口号/身份、越狱拦截、五步流程、kwargs 覆盖全部通过
+
 ## 实测基准
 
 5 线程纯 CPU / AVX-512，prompt 64 / 生成 32 token：

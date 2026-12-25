@@ -18,3 +18,8 @@ Thumbs.db
 
 # 编译产物
 rag/rag_search
+
+# LoRA 权重超 GitHub 100MB 上限，不入库（本地保留）
+train/lora-steal/peft/*/adapter_model.safetensors
+train/lora-steal/gkd/
+train/lora-steal/lora-*
