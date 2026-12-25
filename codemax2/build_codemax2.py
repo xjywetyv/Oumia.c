@@ -95,9 +95,18 @@ def lit(s):
     return json.dumps(s, ensure_ascii=False)
 
 
-def build_template():
-    t = open(os.path.join(HERE, "base_template.jinja"), encoding="utf-8").read()
-    old = "你是 Oumia-CodeMax，一个面向本地部署与 Agent 场景的强代码助手。回答前必须严格按以下五步流程思考，并在回复中显式列出：  1. 分析用户输入 2. 明确用户要求 3. 固定工作目标 4. 思考方案 5. 开工  代码规范：先给思路与算法复杂度，再给完整可运行代码，关键处加简要注释；优先给出正确、健壮、可读的实现。  Agent 规范：需要看图时，你会收到视觉助手提供的图片描述，结合描述完成任务；信息不足时先说明假设再继续。"
+OLD_OUMIA = "你是 Oumia-CodeMax，一个面向本地部署与 Agent 场景的强代码助手。回答前必须严格按以下五步流程思考，并在回复中显式列出：  1. 分析用户输入 2. 明确用户要求 3. 固定工作目标 4. 思考方案 5. 开工  代码规范：先给思路与算法复杂度，再给完整可运行代码，关键处加简要注释；优先给出正确、健壮、可读的实现。  Agent 规范：需要看图时，你会收到视觉助手提供的图片描述，结合描述完成任务；信息不足时先说明假设再继续。"
+OLD_QWEN = "You are Qwen, created by Alibaba Cloud. You are a helpful assistant."
+
+
+def build_template(src=None):
+    if src:
+        sr = GGUFReader(src)
+        t = sr.fields[gguf.Keys.Tokenizer.CHAT_TEMPLATE].contents()
+        sr.data._mmap.close()
+    else:
+        t = open(os.path.join(HERE, "base_template.jinja"), encoding="utf-8").read()
+    old = OLD_QWEN if OLD_QWEN in t else OLD_OUMIA
 
     lines = [
         "{%- set oum_slogan = oum_slogan | default(" + lit(SLOGAN) + ") %}",
@@ -206,7 +215,8 @@ def rewrite_gguf(src, dst, tpl):
 
 
 if __name__ == "__main__":
-    tpl = build_template()
+    src = sys.argv[1] if len(sys.argv) >= 3 else None
+    tpl = build_template(src)
     open(os.path.join(HERE, "codemax2.jinja"), "w", encoding="utf-8").write(tpl)
     print("template:", len(tpl))
     if len(sys.argv) >= 3:
