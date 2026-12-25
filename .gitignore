@@ -3,6 +3,8 @@
 
 # 训练中间产物
 train/*.gguf
+train/oss/*.gguf
+train/oss/magicoder-75k.jsonl
 checkpoints/
 *.log
 

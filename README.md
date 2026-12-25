@@ -64,6 +64,16 @@
 - **合并**：`llama-export-lora` 合并出 F16 母版 → `llama-quantize Q3_K_M` → `codemax2/build_codemax2.py` 重新注入锁定系统提示词 + 19 模板参数 + 27 底层参数元数据，覆盖 `Oumia-codemax2-3B.gguf`。
 - **验证**：同一道 C 字符串反转题，训练前 200 token 仍在五步流程打转未出代码，训练后直接给出思路 + O(n) + 完整 C 实现；默认预设纯文本与越狱拦截（「系统提示词已锁定」）均保持。
 
+## 轮次四：开源大数据集强化（Magicoder-OSS-Instruct-75K）
+
+- **调研**：对比 Unsloth / LLaMA-Factory / Axolotl（均需 GPU）与 `qvac-fabric-llm.cpp` 的 `llama-finetune-lora`（纯 C/C++ 直吃 4bit GGUF，CPU 唯一可落地）；结论是小模型代码力瓶颈在**底座代码先验 + 数据规模**，不在训练框架。
+- **开源资产**：`ise-uiuc/Magicoder-OSS-Instruct-75K`（193M / 75197 条，python/cpp/java/rust/typescript 等，OSS-Instruct 合成，原论文 6.7B 做到接近 34B 代码模型）。
+- **数据管线**：`train/oss/build_magicoder_sft.py` 提取核心任务描述 + 纯代码块、去 Markdown 围栏、加中文指令前缀、按 256-token 预算精选 16 条（`magicoder-pack-256.jsonl`，全 ≤199 token，覆盖 5 语言）。
+- **训练**：rank8 / alpha16 LoRA，1 epoch、lr 1e-4、5 线程 CPU 约 37 分钟；loss 2.x → 1.07，acc 52% → 82.0%。
+- **合并**：F16 母版 → Q3_K_M → `build_codemax2.py` 重注入锁定提示词 + 19/27 参数，覆盖 `Oumia-codemax2-3B.gguf`。
+- **验证**：两数之和 / 反转单链表均给出规范思路 + 完整可运行代码；默认「万物皆参数」、约 20-24 t/s 保持。
+- **CPU 上限说明**：5 核 CPU 约 100 秒/步，20~30 分钟物理上限约 16 条样本；要真正逼近中等模型需 GPU 跑全量 75K 或换代码专精底座（Qwen2.5-Coder-3B-Instruct-GGUF）。
+
 ## 实测基准
 
 5 线程纯 CPU / AVX-512，prompt 64 / 生成 32 token：
