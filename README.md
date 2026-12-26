@@ -159,9 +159,10 @@ llama-quantize Oumia-Code-3B-F16.gguf Oumia-Code-3B-Q3_K_M.gguf Q3_K_M 5
 
 ## 开源协议
 
-本项目采用 **MIT-NC（MIT + 非商用）** 协议，全文见 [LICENSE-MITNC](LICENSE-MITNC)：
+本项目采用 **MITNC-1.1（MIT + No Capture License）** 协议，全文见 [LICENSE](LICENSE)（[官方仓库](https://github.com/the-shop/mitnc)）：
 
-- **MIT 部分**：个人学习、研究、修改、分发、开源共享 —— 免费、自由
-- **NC 部分**：**禁止商业使用**（销售、付费服务、商业产品集成、商业部署等），商用需另行获得书面授权
-- 衍生作品分发时必须附带本协议并注明「MIT-NC」
-- 上游部分（Qwen2.5-Coder 底座、llama.cpp）继续受其原 Apache-2.0 / MIT 协议约束
+- **MIT 部分**：对未被排除的主体完全宽松——免费使用、修改、再分发，**甚至可以商用**
+- **No Capture 排除条款**：任何实施「非对称研究限制」（对外拦截 AI 研究、内部却不受限）或「非对称 VIP 门槛」的实体及其关联方，被禁止使用本项目代码/数据集/模型权重进行训练、后训练、蒸馏、评估等一切用途（2026-12 Anthropic 限制用户研究事件后的社区回应协议）
+- **TDM 保留**：文本与数据挖掘权利全部保留（含欧盟指令 2019/790 Art.4(3)）
+- 衍生作品、合成语料与微调权重须继承本协议；属 source-available 许可（非 OSI 开源）
+- 上游部分（Qwen2.5-Coder 底座 Apache-2.0、llama.cpp MIT）继续受其原协议约束
