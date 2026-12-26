@@ -156,3 +156,12 @@ llama-quantize Oumia-Code-3B-F16.gguf Oumia-Code-3B-Q3_K_M.gguf Q3_K_M 5
 - Mini/Core 档（0.8B/1B）代码微调 —— 底座已备
 - 扩大数据集（当前仅 10 条，建议 100+ 条提升泛化）
 - 复杂推理能力（4B + thinking 模式，之前因超时未完成验证）
+
+## 开源协议
+
+本项目采用 **MIT-NC（MIT + 非商用）** 协议，全文见 [LICENSE-MITNC](LICENSE-MITNC)：
+
+- **MIT 部分**：个人学习、研究、修改、分发、开源共享 —— 免费、自由
+- **NC 部分**：**禁止商业使用**（销售、付费服务、商业产品集成、商业部署等），商用需另行获得书面授权
+- 衍生作品分发时必须附带本协议并注明「MIT-NC」
+- 上游部分（Qwen2.5-Coder 底座、llama.cpp）继续受其原 Apache-2.0 / MIT 协议约束
