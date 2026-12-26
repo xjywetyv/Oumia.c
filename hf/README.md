@@ -19,6 +19,8 @@ tags:
 
 # Oumia-codemax2-3B
 
+> 口号：**万物皆参数**
+
 Oumia 系列的手机端主力模型：一个面向移动设备部署的代码强化、全能力轻量级 LLM。GGUF 格式，原生 llama.cpp 直接加载，无 GPU 即可推理，生成速度约 30 t/s（5 核 AVX-512 CPU）。
 
 底座为 `Qwen/Qwen2.5-Coder-3B-Instruct-GGUF`，权重增量来自一个由 Qwen2.5-Coder-14B-Instruct 经 GKD 蒸馏到 3B 的开源合并权重（Apache-2.0，HumanEval 81.1% → 83.5%），在其上注入 Oumia 模板体系完成改造。
