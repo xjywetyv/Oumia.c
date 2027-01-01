@@ -12,7 +12,7 @@
 
 - 五步思考流程（分析输入 → 明确要求 → 固定目标 → 思考方案 → 开工），固化在 chat template 中，每次对话自动生效
 - 锁定式系统提示词，运行期不可覆盖，越狱指令会被拒绝
-- 参数化行为：19 个模板参数 + 27 个底层推理参数，通过 `chat_template_kwargs` 与环境变量即可切换模型行为，无需重新训练
+- 参数化行为：20 个模板参数 + 27 个底层推理参数，通过 `chat_template_kwargs` 与环境变量即可切换模型行为，无需重新训练
 - 纯文本输出模式，默认禁用 Markdown 标记与 LaTeX 公式，适配不渲染符号的前端
 - 视觉理解（Omni 系列）与本地 Agent 编排（CodeMax 系列）
 
@@ -41,7 +41,7 @@
 | [`omni/`](omni/README.md) | Oumia-Omni 系列：模型原生支持看图 + 对话 / 写作 / 计算 / 推理 |
 | [`vision/`](vision/README.md) | Oumia-Vision：基于 llama.cpp mtmd 的双视觉底座方案，看图自动走五步流程 |
 | [`agent/`](agent/README.md) | Oumia-CodeMax 双模型 + Agent 编排：codemax 当大脑，需要看图时调用 Oumia-VL |
-| [`codemax2/`](codemax2/codemax2-params.md) | 参数体系文档：19 模板参数 + 27 底层参数 + 5 个预设档位 |
+| [`codemax2/`](codemax2/codemax2-params.md) | 参数体系文档：20 模板参数 + 27 底层参数 + 5 个预设档位 |
 | [`train/`](train/) | 训练数据、LoRA adapter、量化与评测脚本 |
 | [`rag/`](rag/) | 知识库与检索（`rag/kb/oumia.md` 已同步五步流程） |
 
