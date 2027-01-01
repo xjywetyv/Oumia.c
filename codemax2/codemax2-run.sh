@@ -22,7 +22,15 @@ case "$PRESET" in
     : "${OM_CTX:=8192}" "${OM_TEMP:=0.3}" "${OM_TOP_P:=0.9}"
     [ -z "${OM_KWARGS:-}" ] && OM_KWARGS='{"oum_thinking":true,"oum_style":"detailed","oum_strict":true}'
     ;;
-  *) echo "未知预设: $PRESET（phone|fast|balanced|code|reason）" >&2; exit 1 ;;
+  longctx)
+    : "${OM_CTX:=131072}" "${OM_TEMP:=0.5}" "${OM_TOP_P:=0.9}" "${OM_THREADS:=8}" "${OM_THREADS_BATCH:=8}" "${OM_CACHE_TYPE_K:=q8_0}" "${OM_CACHE_TYPE_V:=q8_0}" "${OM_UBATCH_SIZE:=256}"
+    [ "${OM_MODEL:-}" = "" ] && MODEL="$HERE/../Oumia-codemax2-3B-LongCtx.gguf"
+    ;;
+  longctx-phone)
+    : "${OM_CTX:=32768}" "${OM_TEMP:=0.6}" "${OM_TOP_P:=0.9}" "${OM_THREADS:=4}" "${OM_THREADS_BATCH:=4}" "${OM_CACHE_TYPE_K:=q8_0}" "${OM_CACHE_TYPE_V:=q8_0}" "${OM_UBATCH_SIZE:=256}"
+    [ "${OM_MODEL:-}" = "" ] && MODEL="$HERE/../Oumia-codemax2-3B-LongCtx.gguf"
+    ;;
+  *) echo "未知预设: $PRESET（phone|fast|balanced|code|reason|longctx|longctx-phone）" >&2; exit 1 ;;
 esac
 
 declare -A MAP=(

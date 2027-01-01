@@ -72,6 +72,19 @@
 | `balanced` | 均衡 | c=4096, temp=0.7, t=8 |
 | `code` | 代码 | c=8192, temp=0.2, repeat=1.08 + `oum_code=true` |
 | `reason` | 推理 | c=8192, temp=0.3 + `oum_thinking/detailed/strict` |
+| `longctx` | 长上下文（PC） | c=131072, KV q8_0, t=8，自动加载 LongCtx 模型 |
+| `longctx-phone` | 长上下文（手机） | c=32768, KV q8_0, t=4，自动加载 LongCtx 模型 |
+
+### 长上下文版（Oumia-codemax2-3B-LongCtx.gguf）
+
+从 `Oumia-codemax2-3B.gguf` 复制而来，权重 434 张量完全不变，仅改写 GGUF 元数据：
+
+- `qwen2.context_length`：32768 → 131072
+- `qwen2.rope.scaling.type = yarn`，`factor = 4`，`original_context_length = 32768`，`beta_fast = 32`，`beta_slow = 1`
+- 对应 Qwen2.5 官方 YaRN 128K 配置，模型文件自带缩放，无需任何运行时参数（符合「单独改模型，不改系统」）
+- 长上下文需要更多 KV 内存，建议 `q8_0` KV；短文本场景若追求与原版逐字一致，可加 `--rope-scaling none` 关闭 YaRN
+
+重建：`python3 codemax2/build_longctx.py [源GGUF] [目标GGUF]`
 
 ## 五、用法
 

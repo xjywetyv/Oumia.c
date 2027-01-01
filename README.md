@@ -27,6 +27,7 @@
 | `Oumia-Omni-3B-Q4_K_M.gguf` | Qwen2.5-VL-3B | Q4_K_M | 1.8G | 全能识图主力，配 `-mmproj-BF16` |
 | `Oumia-Omni-2B-Q4_K_M.gguf` | Qwen3VL-2B | Q4_K_M | 1.1G | 轻量识图档，配 `-mmproj-F16` |
 | `Oumia-codemax2-3B.gguf` | Qwen2.5-Coder-3B-Instruct | 混合精度 | 1.7G | 手机端主力，代码强化 + 全部参数化能力 |
+| `Oumia-codemax2-3B-LongCtx.gguf` | Qwen2.5-Coder-3B-Instruct | 混合精度 | 1.7G | 128K 长上下文版（YaRN factor=4），权重不变 |
 | `Oumia-codemax-4B.gguf` | Qwen3.5-4B | Q4_K_M | 2.9G | PC / AVX-512，Agent 大脑 |
 | `Oumia-codemax-3B.gguf` | Qwen2.5-3B | Q3_K_M | 1.7G | 手机端 code + thinking 融合 |
 | `Oumia-Thinking-3B-Q3_K_M.gguf` | Qwen2.5-3B | Q3_K_M | 1.7G | 五步思考流程固化版 |
