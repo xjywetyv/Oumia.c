@@ -11,4 +11,7 @@ exec /root/.codebuddy/artifact/2f8a7d30-9c21-4f0b-1d9a-94e888690000/research/lor
   --lora-modules "attn_q,attn_k,attn_v,attn_o" \
   --num-epochs 1 --learning-rate 1e-4 \
   -c 768 -b 768 -ub 128 -t 5 -fa off \
+  --checkpoint-save-steps 40 \
+  --checkpoint-save-dir /workspace/Oumia.c/train/oss/ckpt-v2 \
+  --auto-resume \
   --output-adapter train/oss/Oumia-4B-V2-LoRA.gguf 2>&1 | tee /tmp/v2-4b.log

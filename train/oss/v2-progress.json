@@ -1,0 +1,10 @@
+{
+  "phase": "V2增量训练（已暂停）",
+  "stop_step": 65,
+  "total_steps": 138,
+  "loss": 1.06078,
+  "acc": 54.89,
+  "adapter": "train/oss/Oumia-4B-Unified-LoRA.gguf (V1 22.52MB)",
+  "data": "train/oss/v2-4b.jsonl (25条)",
+  "resume": "bash train/oss/v2_4b.sh"
+}
