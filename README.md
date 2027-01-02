@@ -106,6 +106,11 @@ llama-quantize --imatrix imatrix.dat --tensor-type-file train/oss/types-protect.
 - [Qwen](https://huggingface.co/Qwen)：各底座模型（Apache-2.0）
 - [llama.cpp](https://github.com/ggml-org/llama.cpp)（MIT）与 [qvac-fabric-llm.cpp](https://github.com/Qvac/qvac-fabric-llm.cpp) 的 CPU LoRA 微调实现
 - [ise-uiuc/Magicoder-OSS-Instruct-75K](https://huggingface.co/datasets/ise-uiuc/Magicoder-OSS-Instruct-75K)：开源代码训练数据
+- [bjivanovich/code-py-rust-cpp-50k](https://huggingface.co/datasets/bjivanovich/code-py-rust-cpp-50k)：Python/C++/Rust 系统代码与推理（Apache-2.0）
+- [EffiBench/effibench-x](https://huggingface.co/datasets/EffiBench/effibench-x)：多语言效率基准与人类专家高效解法
+- [inclusionAI/Ling-Coder-SFT](https://huggingface.co/datasets/inclusionAI/Ling-Coder-SFT)：代码执行推理与算法设计（Apache-2.0）
+- [meta-math/MetaMathQA-40K](https://huggingface.co/datasets/meta-math/MetaMathQA-40K)：数学链式推理（MIT）
+- [openai/gsm8k](https://huggingface.co/datasets/openai/gsm8k)：数学应用题训练集（MIT）
 
 ## 许可证
 
