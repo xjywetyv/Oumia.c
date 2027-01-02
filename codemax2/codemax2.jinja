@@ -56,6 +56,12 @@
 {%- elif oum_think == 'low' %}{%- set oum_sys = oum_sys + ' 思考模式：低等，简要确认关键条件与假设后直给结论，思考预算 ' + thinking_budget | string + ' token。' %}
 {%- elif oum_think == 'medium' %}{%- set oum_sys = oum_sys + ' 思考模式：中等，分步列出关键条件与推导再给结论，思考预算 ' + thinking_budget | string + ' token。' %}
 {%- else %}{%- set oum_sys = oum_sys + ' 思考模式：高等，完整展开推导并检查边界条件、反例与复杂度，再给结论，思考预算 ' + thinking_budget | string + ' token。' %}{%- endif %}
+{%- set oum_tns = namespace(hit=false) %}
+{%- set oum_last = (messages[-1]['content'] | lower) if messages else '' %}
+{%- for oum_w in ['几几年','哪一年','今年','几号','几月','日期','几点','星期','周几','最新新闻','最新消息','what year',"today's date",'current date','what time','what day'] %}
+{%- if oum_w in oum_last %}{%- set oum_tns.hit = true %}{%- endif %}
+{%- endfor %}
+{%- if oum_tns.hit %}{%- set oum_lock = oum_lock + ' 时间类问题：不得输出任何具体年份、月份、日期、星期或时刻，包括以「假设」「推断」「估计」名义给出的具体时间；只说明无法获知实时时间，建议以设备系统时间为准。' %}{%- endif %}
 {%- if tools %}
     {{- '<|im_start|>system\n' }}
     {{- oum_lock + '\n' + (messages[0]['content'] if messages[0]['role'] == 'system' else oum_sys) }}

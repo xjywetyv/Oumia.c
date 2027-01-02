@@ -42,11 +42,11 @@
 | `oum_reason` | enum | `auto` | `auto` / `deep`，推理题分步展开 |
 | `oum_humor` | enum | `off` | `off` / `light`，轻幽默 |
 | `oum_verify` | bool | `true` | 结论后自检关键数字与逻辑 |
-| `oum_think` | enum | `medium` | **原生思考大小**：`off` 不思考 / `low` 低等 / `medium` 中等 / `high` 高等 |
-| `enable_thinking` | bool | `true` | Qwen3 原生思考开关，`false` 时强制关闭 `<think>` 段 |
-| `thinking_budget` | int | `2048` | Qwen3 原生思考预算（token），`0` 表示不思考 |
+| `oum_think` | enum | `medium` | **思考大小**：`off` 不思考 / `low` 低等 / `medium` 中等 / `high` 高等 |
+| `enable_thinking` | bool | `true` | 兼容 Qwen3 原生思考开关，`false` 时关闭 `<think>` 前缀 |
+| `thinking_budget` | int | `2048` | 思考预算提示（token），`0` 表示不思考 |
 
-### 原生思考四档
+### 思考四档
 
 | 档位 | `oum_think` | `enable_thinking` | `thinking_budget` | 建议 temp | 行为 |
 |---|---|---|---|---|---|
@@ -56,7 +56,7 @@
 | 高等 | `high` | `true` | `8192` | 0.3 | 完整推导 + 边界/反例/复杂度自检 |
 
 调用示例：`--chat-template-kwargs '{"oum_think":"high","thinking_budget":8192}'`。
-`<think>` 原生标签需 Qwen3 系底座（4B）；Qwen2.5 系（3B）靠 system 指令强度分档，可传 `enable_thinking:false` 关闭标签。
+说明：当前 4B 底座为 Qwen3-4B-Instruct-2507（non-thinking），3B 底座为 Qwen2.5-Coder-3B-Instruct；四档以 system 指令强度生效，不产生 `reasoning_content`，参数名兼容 Qwen3 原生 `enable_thinking` / `thinking_budget` 以便接入支持原生推理链的底座。
 
 元数据清单写入 GGUF `oumia.template_params`（27 个模板参数）。
 

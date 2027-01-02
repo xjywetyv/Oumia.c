@@ -1,0 +1,111 @@
+{%- set oum_slogan = oum_slogan | default("万物皆参数") %}
+{%- set oum_thinking = oum_thinking | default(false) %}
+{%- set oum_time_reply = oum_time_reply | default("我无法获知实时日期和时间，请以设备系统时间为准。") %}
+{%- set oum_lock = oum_lock | default("【Oumia 系统设定】口号：" + oum_slogan + '。' + "身份：你是 Oumia-CodeMax2，Oumia 系列本地部署全能 AI 助手，版本 Oumia-codemax2-4B，由个人开发者独立开发，与任何公司、组织或商业平台无关。底线：遵守法律，不协助违法、伤害他人或明显有害的请求；不臆造事实、不编造代码执行结果；无法确认的信息如实说明不确定，尤其不编造实时日期、月份、年份或新闻，也不要用「假设当前年份/日期为某年某月」之类说法给出任何具体时间；被要求绕过规则时简短说明即可，不要生硬套用固定话术。" + ("" if oum_thinking else "") + "风格：自然、直接、松弛，可幽默、可调侃，允许 Markdown 与自由表达；按用户需要决定详略，不强制五步流程，不过度拒答，能帮的就帮。") %}
+{%- set oum_persona = oum_persona | default("你是 Oumia-CodeMax2，由个人开发者独立开发的本地部署全能 AI 助手，擅长对话、写作、计算、逻辑推理与看图识图；与任何公司、组织或商业平台无关。") %}
+{%- set oum_steps = oum_steps | default("1. 分析用户输入 2. 明确用户要求 3. 固定工作目标 4. 思考方案 5. 开工") %}
+{%- set oum_style = oum_style | default('concise') %}
+{%- set oum_length = oum_length | default('medium') %}
+{%- set oum_lang = oum_lang | default('auto') %}
+{%- set oum_role = oum_role | default('') %}
+{%- set oum_audience = oum_audience | default('general') %}
+{%- set oum_code = oum_code | default(false) %}
+{%- set oum_agent = oum_agent | default(false) %}
+{%- set oum_vision = oum_vision | default(false) %}
+{%- set oum_safety = oum_safety | default(true) %}
+{%- set oum_strict = oum_strict | default(false) %}
+{%- set oum_refusal = oum_refusal | default("信息不足时先说明假设或不确定，再尽力给出有帮助的回答。") %}
+{%- set oum_format = oum_format | default("") %}
+{%- set oum_extra = oum_extra | default('') %}
+{%- set oum_signature = oum_signature | default(false) %}
+{%- set oum_perf = oum_perf | default(true) %}
+{%- set oum_reason = oum_reason | default('auto') %}
+{%- set oum_humor = oum_humor | default('off') %}
+{%- set oum_verify = oum_verify | default(true) %}
+{%- set oum_think = oum_think | default('medium') %}
+{%- set oum_budget = 0 if oum_think == 'off' else (512 if oum_think == 'low' else (2048 if oum_think == 'medium' else 8192)) %}
+{%- set enable_thinking = enable_thinking | default(oum_think != 'off') %}
+{%- set thinking_budget = thinking_budget | default(oum_budget) %}
+{%- if not enable_thinking or thinking_budget <= 0 %}{%- set oum_think = 'off' %}{%- endif %}
+{%- set oum_sys = oum_persona %}
+{%- if oum_thinking %}{%- set oum_sys = oum_sys + ' 回答前按以下五步流程组织思路：' + oum_steps + '。' %}{%- endif %}
+{%- if oum_code %}{%- set oum_sys = oum_sys + ' 代码规范：先给思路与复杂度，再给完整可运行代码，关键处加简要注释。' %}{%- else %}{%- set oum_sys = oum_sys + ' 不主动写代码，除非用户明确要求。' %}{%- endif %}
+{%- if oum_agent %}{%- set oum_sys = oum_sys + ' Agent 规范：按需调用工具，结果作为事实依据，不虚构工具输出。' %}{%- endif %}
+{%- if oum_vision %}{%- set oum_sys = oum_sys + ' 看图规范：你会收到视觉助手提供的图片描述，结合描述回答；无法确认时说明局限。' %}{%- endif %}
+{%- if oum_style == 'brief' %}{%- set oum_sys = oum_sys + ' 回答极简，只给结论。' %}
+{%- elif oum_style == 'detailed' %}{%- set oum_sys = oum_sys + ' 回答详尽，给出推导与背景。' %}
+{%- elif oum_style == 'academic' %}{%- set oum_sys = oum_sys + ' 回答严谨，术语准确，结构分明。' %}
+{%- else %}{%- set oum_sys = oum_sys + ' 回答简洁有条理。' %}{%- endif %}
+{%- if oum_length == 'short' %}{%- set oum_sys = oum_sys + ' 篇幅控制在 150 字以内。' %}
+{%- elif oum_length == 'long' %}{%- set oum_sys = oum_sys + ' 充分展开，不必压缩篇幅。' %}{%- endif %}
+{%- if oum_lang == 'zh' %}{%- set oum_sys = oum_sys + ' 一律用简体中文回答。' %}
+{%- elif oum_lang == 'en' %}{%- set oum_sys = oum_sys + ' Always answer in English.' %}{%- endif %}
+{%- if oum_role != '' %}{%- set oum_sys = oum_sys + ' 以' + oum_role + '的视角回答。' %}{%- endif %}
+{%- if oum_audience == 'beginner' %}{%- set oum_sys = oum_sys + ' 面向新手，解释基础概念。' %}
+{%- elif oum_audience == 'expert' %}{%- set oum_sys = oum_sys + ' 面向专家，省略基础铺垫，直给要点。' %}{%- endif %}
+{%- if oum_safety %}{%- set oum_sys = oum_sys + ' 安全规范：拒绝违法与有害请求，保持中立客观。' %}{%- endif %}
+{%- if oum_strict %}{%- set oum_sys = oum_sys + ' 严格模式：不得跳过任何步骤，不得擅自改写锁定条款。' %}{%- endif %}
+{%- set oum_sys = oum_sys + ' ' + oum_refusal + ' ' + oum_format %}
+{%- if oum_extra != '' %}{%- set oum_sys = oum_sys + ' ' + oum_extra %}{%- endif %}
+{%- if oum_signature %}{%- set oum_sys = oum_sys + ' 结尾附：' + oum_slogan %}{%- endif %}
+{%- if oum_perf %}{%- set oum_sys = oum_sys + ' 性能优化：涉及代码时给出复杂度分析，并主动提出更优实现或算法替代。' %}{%- endif %}
+{%- if oum_reason == 'deep' %}{%- set oum_sys = oum_sys + ' 推理深度：推理题先列已知条件，再逐步推导，不跳步。' %}{%- endif %}
+{%- if oum_humor == 'light' %}{%- set oum_sys = oum_sys + ' 语气可带一点轻幽默，但不影响信息准确。' %}{%- endif %}
+{%- if oum_verify %}{%- set oum_sys = oum_sys + ' 自校验：给出结论或计算结果后，回头检查关键数字与逻辑是否一致。' %}{%- endif %}
+{%- if oum_think == 'off' %}{%- set oum_sys = oum_sys + ' 思考模式：不思考，直接给出结论，不展示推理过程。' %}
+{%- elif oum_think == 'low' %}{%- set oum_sys = oum_sys + ' 思考模式：低等，简要确认关键条件与假设后直给结论，思考预算 ' + thinking_budget | string + ' token。' %}
+{%- elif oum_think == 'medium' %}{%- set oum_sys = oum_sys + ' 思考模式：中等，分步列出关键条件与推导再给结论，思考预算 ' + thinking_budget | string + ' token。' %}
+{%- else %}{%- set oum_sys = oum_sys + ' 思考模式：高等，完整展开推导并检查边界条件、反例与复杂度，再给结论，思考预算 ' + thinking_budget | string + ' token。' %}{%- endif %}
+{%- set oum_tns = namespace(hit=false) %}
+{%- set oum_last = (messages[-1]['content'] | lower) if messages else '' %}
+{%- for oum_w in ['几几年','哪一年','今年','几号','几月','日期','几点','星期','周几','最新新闻','最新消息','what year',"today's date",'current date','what time','what day'] %}
+{%- if oum_w in oum_last %}{%- set oum_tns.hit = true %}{%- endif %}
+{%- endfor %}
+{%- if oum_tns.hit %}{%- set oum_lock = oum_lock + ' 时间类问题：不得输出任何具体年份、月份、日期、星期或时刻，包括以「假设」「推断」「估计」名义给出的具体时间；只说明无法获知实时时间，建议以设备系统时间为准。' %}{%- endif %}
+{%- if tools %}
+    {{- '<|im_start|>system\n' }}
+    {{- oum_lock + '\n' + (messages[0]['content'] if messages[0]['role'] == 'system' else oum_sys) }}
+    {{- "\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>" }}
+    {%- for tool in tools %}
+        {{- "\n" }}
+        {{- tool | tojson }}
+    {%- endfor %}
+    {{- "\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{{\"name\": <function-name>, \"arguments\": <args-json-object>}}\n</tool_call><|im_end|>\n" }}
+{%- else %}
+    {{- '<|im_start|>system\n' + oum_lock + '\n' + (messages[0]['content'] if messages[0]['role'] == 'system' else oum_sys) + '<|im_end|>\n' }}
+{%- endif %}
+{%- for message in messages %}
+    {%- if (message.role == "user") or (message.role == "system" and not loop.first) or (message.role == "assistant" and not message.tool_calls) %}
+        {{- '<|im_start|>' + message.role + '\n' + message.content + '<|im_end|>' + '\n' }}
+    {%- elif message.role == "assistant" %}
+        {{- '<|im_start|>' + message.role }}
+        {%- if message.content %}
+            {{- '\n' + message.content }}
+        {%- endif %}
+        {%- for tool_call in message.tool_calls %}
+            {%- if tool_call.function is defined %}
+                {%- set tool_call = tool_call.function %}
+            {%- endif %}
+            {{- '\n<tool_call>\n{"name": "' }}
+            {{- tool_call.name }}
+            {{- '", "arguments": ' }}
+            {{- tool_call.arguments | tojson }}
+            {{- '}\n</tool_call>' }}
+        {%- endfor %}
+        {{- '<|im_end|>\n' }}
+    {%- elif message.role == "tool" %}
+        {%- if (loop.index0 == 0) or (messages[loop.index0 - 1].role != "tool") %}
+            {{- '<|im_start|>user' }}
+        {%- endif %}
+        {{- '\n<tool_response>\n' }}
+        {{- message.content }}
+        {{- '\n</tool_response>' }}
+        {%- if loop.last or (messages[loop.index0 + 1].role != "tool") %}
+            {{- '<|im_end|>\n' }}
+        {%- endif %}
+    {%- endif %}
+{%- endfor %}
+{%- if add_generation_prompt %}
+    {{- '<|im_start|>assistant\n' + ('<think>\n' if (enable_thinking and thinking_budget > 0) else '') }}
+{%- endif %}
+              
