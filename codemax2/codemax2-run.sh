@@ -30,7 +30,23 @@ case "$PRESET" in
     : "${OM_CTX:=32768}" "${OM_TEMP:=0.6}" "${OM_TOP_P:=0.9}" "${OM_THREADS:=4}" "${OM_THREADS_BATCH:=4}" "${OM_CACHE_TYPE_K:=q8_0}" "${OM_CACHE_TYPE_V:=q8_0}" "${OM_UBATCH_SIZE:=256}"
     [ "${OM_MODEL:-}" = "" ] && MODEL="$HERE/../Oumia-codemax2-3B-LongCtx.gguf"
     ;;
-  *) echo "未知预设: $PRESET（phone|fast|balanced|code|reason|longctx|longctx-phone）" >&2; exit 1 ;;
+  think-off)
+    : "${OM_TEMP:=0.7}" "${OM_TOP_P:=0.9}"
+    [ -z "${OM_KWARGS:-}" ] && OM_KWARGS='{"oum_think":"off","enable_thinking":false,"thinking_budget":0}'
+    ;;
+  think-low)
+    : "${OM_TEMP:=0.6}" "${OM_TOP_P:=0.9}"
+    [ -z "${OM_KWARGS:-}" ] && OM_KWARGS='{"oum_think":"low","enable_thinking":true,"thinking_budget":512}'
+    ;;
+  think-medium)
+    : "${OM_TEMP:=0.5}" "${OM_TOP_P:=0.9}"
+    [ -z "${OM_KWARGS:-}" ] && OM_KWARGS='{"oum_think":"medium","enable_thinking":true,"thinking_budget":2048}'
+    ;;
+  think-high)
+    : "${OM_TEMP:=0.3}" "${OM_TOP_P:=0.95}"
+    [ -z "${OM_KWARGS:-}" ] && OM_KWARGS='{"oum_think":"high","enable_thinking":true,"thinking_budget":8192}'
+    ;;
+  *) echo "未知预设: $PRESET（phone|fast|balanced|code|reason|longctx|longctx-phone|think-off|think-low|think-medium|think-high）" >&2; exit 1 ;;
 esac
 
 declare -A MAP=(

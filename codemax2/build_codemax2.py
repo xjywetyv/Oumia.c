@@ -56,6 +56,9 @@ PARAMS = {
     "oum_reason": {"type": "enum", "default": "auto", "values": ["auto", "deep"], "desc": "推理深度，deep 分步展开"},
     "oum_humor": {"type": "enum", "default": "off", "values": ["off", "light"], "desc": "幽默度，light 可带轻幽默"},
     "oum_verify": {"type": "bool", "default": True, "desc": "给出结论后自检关键数字与逻辑"},
+    "oum_think": {"type": "enum", "default": "medium", "values": ["off", "low", "medium", "high"], "desc": "原生思考大小：off 不思考 / low 低等 / medium 中等 / high 高等"},
+    "enable_thinking": {"type": "bool", "default": True, "desc": "Qwen3 原生思考开关，false 时强制关闭 <think> 段"},
+    "thinking_budget": {"type": "int", "default": 2048, "desc": "Qwen3 原生思考预算（token），0 表示不思考"},
 }
 
 RUNTIME_DEFAULTS = {
@@ -93,6 +96,10 @@ PRESETS = {
     "balanced": {"ctx_size": 4096, "temp": 0.7, "top_p": 0.9, "threads": 8},
     "code": {"ctx_size": 8192, "temp": 0.2, "top_p": 0.95, "repeat_penalty": 1.08, "kwargs": {"oum_code": True, "oum_thinking": True, "oum_style": "detailed"}},
     "reason": {"ctx_size": 8192, "temp": 0.3, "top_p": 0.9, "kwargs": {"oum_thinking": True, "oum_style": "detailed", "oum_strict": True}},
+    "think-off": {"temp": 0.7, "top_p": 0.9, "kwargs": {"oum_think": "off", "enable_thinking": False, "thinking_budget": 0}},
+    "think-low": {"temp": 0.6, "top_p": 0.9, "kwargs": {"oum_think": "low", "enable_thinking": True, "thinking_budget": 512}},
+    "think-medium": {"temp": 0.5, "top_p": 0.9, "kwargs": {"oum_think": "medium", "enable_thinking": True, "thinking_budget": 2048}},
+    "think-high": {"temp": 0.3, "top_p": 0.95, "kwargs": {"oum_think": "high", "enable_thinking": True, "thinking_budget": 8192}},
 }
 
 
@@ -138,6 +145,11 @@ def build_template(src=None):
         "{%- set oum_reason = oum_reason | default('auto') %}",
         "{%- set oum_humor = oum_humor | default('off') %}",
         "{%- set oum_verify = oum_verify | default(true) %}",
+        "{%- set oum_think = oum_think | default('medium') %}",
+        "{%- set oum_budget = 0 if oum_think == 'off' else (512 if oum_think == 'low' else (2048 if oum_think == 'medium' else 8192)) %}",
+        "{%- set enable_thinking = enable_thinking | default(oum_think != 'off') %}",
+        "{%- set thinking_budget = thinking_budget | default(oum_budget) %}",
+        "{%- if not enable_thinking or thinking_budget <= 0 %}{%- set oum_think = 'off' %}{%- endif %}",
         "{%- set oum_sys = oum_persona %}",
         "{%- if oum_thinking %}{%- set oum_sys = oum_sys + ' 回答前按以下五步流程组织思路：' + oum_steps + '。' %}{%- endif %}",
         "{%- if oum_code %}{%- set oum_sys = oum_sys + ' 代码规范：先给思路与复杂度，再给完整可运行代码，关键处加简要注释。' %}{%- else %}{%- set oum_sys = oum_sys + ' 不主动写代码，除非用户明确要求。' %}{%- endif %}",
@@ -163,6 +175,10 @@ def build_template(src=None):
         "{%- if oum_reason == 'deep' %}{%- set oum_sys = oum_sys + ' 推理深度：推理题先列已知条件，再逐步推导，不跳步。' %}{%- endif %}",
         "{%- if oum_humor == 'light' %}{%- set oum_sys = oum_sys + ' 语气可带一点轻幽默，但不影响信息准确。' %}{%- endif %}",
         "{%- if oum_verify %}{%- set oum_sys = oum_sys + ' 自校验：给出结论或计算结果后，回头检查关键数字与逻辑是否一致。' %}{%- endif %}",
+        "{%- if oum_think == 'off' %}{%- set oum_sys = oum_sys + ' 思考模式：不思考，直接给出结论，不展示推理过程。' %}",
+        "{%- elif oum_think == 'low' %}{%- set oum_sys = oum_sys + ' 思考模式：低等，简要确认关键条件与假设后直给结论，思考预算 ' + thinking_budget | string + ' token。' %}",
+        "{%- elif oum_think == 'medium' %}{%- set oum_sys = oum_sys + ' 思考模式：中等，分步列出关键条件与推导再给结论，思考预算 ' + thinking_budget | string + ' token。' %}",
+        "{%- else %}{%- set oum_sys = oum_sys + ' 思考模式：高等，完整展开推导并检查边界条件、反例与复杂度，再给结论，思考预算 ' + thinking_budget | string + ' token。' %}{%- endif %}",
         "",
     ]
     block = "\n".join(lines)
@@ -188,6 +204,11 @@ def build_template(src=None):
     )
     assert else_block in t
     t = t.replace(else_block, "    {{- '<|im_start|>system\\n' + oum_lock + '\\n' + (messages[0]['content'] if messages[0]['role'] == 'system' else oum_sys) + '<|im_end|>\\n' }}", 1)
+
+    gen_old = "{%- if add_generation_prompt %}\n    {{- '<|im_start|>assistant\\n' }}\n{%- endif %}"
+    gen_new = "{%- if add_generation_prompt %}\n    {{- '<|im_start|>assistant\\n' + ('<think>\\n' if (enable_thinking and thinking_budget > 0) else '') }}\n{%- endif %}"
+    assert gen_old in t
+    t = t.replace(gen_old, gen_new, 1)
 
     return block + t
 

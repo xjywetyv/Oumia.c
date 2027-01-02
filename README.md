@@ -11,7 +11,7 @@
 **核心能力一览**：
 
 - 身份固定为「由个人开发者独立开发」，口号「万物皆参数」，只守违法与安全底线，其余自由表达（风格参考 Grok，允许 Markdown 与幽默）
-- 参数化行为：20 个模板参数 + 27 个底层推理参数，通过 `chat_template_kwargs` 与环境变量即可切换模型行为，无需重新训练
+- 参数化行为：27 个模板参数 + 27 个底层推理参数，通过 `chat_template_kwargs` 与环境变量即可切换模型行为，无需重新训练
 - 五步思考流程、纯文本输出、严格模式均可按需开启，默认关闭
 - 视觉理解（Omni 系列）与本地 Agent 编排（CodeMax 系列）
 
@@ -40,7 +40,7 @@
 | [`omni/`](omni/README.md) | Oumia-Omni 系列：模型原生支持看图 + 对话 / 写作 / 计算 / 推理 |
 | [`vision/`](vision/README.md) | Oumia-Vision：基于 llama.cpp mtmd 的双视觉底座方案，看图自动走五步流程 |
 | [`agent/`](agent/README.md) | Oumia-CodeMax 双模型 + Agent 编排：codemax 当大脑，需要看图时调用 Oumia-VL |
-| [`codemax2/`](codemax2/codemax2-params.md) | 参数体系文档：20 模板参数 + 27 底层参数 + 5 个预设档位 |
+| [`codemax2/`](codemax2/codemax2-params.md) | 参数体系文档：27 模板参数 + 27 底层参数 + 11 个预设档位 |
 | [`train/`](train/) | 训练数据、LoRA adapter、量化与评测脚本 |
 | [`rag/`](rag/) | 知识库与检索（`rag/kb/oumia.md` 已同步五步流程） |
 

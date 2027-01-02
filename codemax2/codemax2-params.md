@@ -2,7 +2,7 @@
 
 口号：**万物皆参数**
 
-基于 `Qwen2.5-Coder-3B-Instruct-GGUF`（Q3_K_M）改造的代码强化全能模型。系统提示词分两层：**系统设定**（身份与法律底线）+ **开放参数**（20 个 Jinja 变量 + 27 个底层推理参数），默认值固化在 GGUF 内，运行时改参数即换行为，无需重训。
+基于 `Qwen2.5-Coder-3B-Instruct-GGUF`（Q3_K_M）改造的代码强化全能模型。系统提示词分两层：**系统设定**（身份与法律底线）+ **开放参数**（27 个 Jinja 变量 + 27 个底层推理参数），默认值固化在 GGUF 内，运行时改参数即换行为，无需重训。
 
 ## 一、系统设定（底线）
 
@@ -38,8 +38,27 @@
 | `oum_extra` | string | 空 | 尾部追加片段，不覆盖锁定条款 |
 | `oum_signature` | bool | `false` | 结尾附加口号签名 |
 | `oum_time_reply` | string | 我无法获知实时日期和时间，请以设备系统时间为准。 | 时间不确定时的参考话术（非强制） |
+| `oum_perf` | bool | `true` | 性能优化倾向：给复杂度分析并提出更优实现 |
+| `oum_reason` | enum | `auto` | `auto` / `deep`，推理题分步展开 |
+| `oum_humor` | enum | `off` | `off` / `light`，轻幽默 |
+| `oum_verify` | bool | `true` | 结论后自检关键数字与逻辑 |
+| `oum_think` | enum | `medium` | **原生思考大小**：`off` 不思考 / `low` 低等 / `medium` 中等 / `high` 高等 |
+| `enable_thinking` | bool | `true` | Qwen3 原生思考开关，`false` 时强制关闭 `<think>` 段 |
+| `thinking_budget` | int | `2048` | Qwen3 原生思考预算（token），`0` 表示不思考 |
 
-元数据清单写入 GGUF `oumia.template_params`。
+### 原生思考四档
+
+| 档位 | `oum_think` | `enable_thinking` | `thinking_budget` | 建议 temp | 行为 |
+|---|---|---|---|---|---|
+| 不思考 | `off` | `false` | `0` | 0.7 | 直给结论，不输出 `<think>` 段 |
+| 低等 | `low` | `true` | `512` | 0.6 | 简要确认关键条件后作答 |
+| 中等 | `medium` | `true` | `2048` | 0.5 | 分步列条件与推导再给结论 |
+| 高等 | `high` | `true` | `8192` | 0.3 | 完整推导 + 边界/反例/复杂度自检 |
+
+调用示例：`--chat-template-kwargs '{"oum_think":"high","thinking_budget":8192}'`。
+`<think>` 原生标签需 Qwen3 系底座（4B）；Qwen2.5 系（3B）靠 system 指令强度分档，可传 `enable_thinking:false` 关闭标签。
+
+元数据清单写入 GGUF `oumia.template_params`（27 个模板参数）。
 
 ## 三、底部参数（开放）
 
@@ -75,6 +94,10 @@
 | `reason` | 推理 | c=8192, temp=0.3 + `oum_thinking/detailed/strict` |
 | `longctx` | 长上下文（PC） | c=131072, KV q8_0, t=8，自动加载 LongCtx 模型 |
 | `longctx-phone` | 长上下文（手机） | c=32768, KV q8_0, t=4，自动加载 LongCtx 模型 |
+| `think-off` | 不思考 | temp=0.7 + `oum_think=off, enable_thinking=false, thinking_budget=0` |
+| `think-low` | 低等思考 | temp=0.6 + `oum_think=low, thinking_budget=512` |
+| `think-medium` | 中等思考 | temp=0.5 + `oum_think=medium, thinking_budget=2048` |
+| `think-high` | 高等思考 | temp=0.3 + `oum_think=high, thinking_budget=8192` |
 
 ### 长上下文版（Oumia-codemax2-3B-LongCtx.gguf）
 
