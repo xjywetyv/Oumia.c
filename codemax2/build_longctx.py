@@ -8,10 +8,11 @@ sys.path.insert(0, GGUF_PY)
 import gguf
 from gguf import GGUFReader, GGUFWriter, GGUFValueType
 
-FACTOR = 4
-ORIG_CTX = 32768
-LONG_CTX = ORIG_CTX * FACTOR
-ARCH = "qwen2"
+FACTOR = int(os.environ.get("OUMIA_FACTOR", "4"))
+ORIG_CTX = int(os.environ.get("OUMIA_ORIG_CTX", "32768"))
+LONG_CTX = int(os.environ.get("OUMIA_CTX", str(ORIG_CTX * FACTOR)))
+ARCH = os.environ.get("OUMIA_ARCH", "qwen2")
+USE_YARN = os.environ.get("OUMIA_YARN", "1") == "1"
 
 ROPE_KEYS = {
     ARCH + ".rope.scaling.type": ("yarn", GGUFValueType.STRING),
@@ -20,7 +21,7 @@ ROPE_KEYS = {
     ARCH + ".rope.scaling.yarn_ext_factor": (1.0, GGUFValueType.FLOAT32),
     ARCH + ".rope.scaling.yarn_beta_fast": (32.0, GGUFValueType.FLOAT32),
     ARCH + ".rope.scaling.yarn_beta_slow": (1.0, GGUFValueType.FLOAT32),
-}
+} if USE_YARN else {}
 
 
 def build(src, dst):
@@ -28,7 +29,8 @@ def build(src, dst):
     arch = reader.fields[gguf.Keys.General.ARCHITECTURE].contents()
     if isinstance(arch, bytes):
         arch = arch.decode("utf-8")
-    assert arch == ARCH, "unexpected arch: " + arch
+    if USE_YARN:
+        assert arch == ARCH, "unexpected arch: " + arch
 
     writer = GGUFWriter(dst, arch, endianess=reader.endianess)
     for field in reader.fields.values():
@@ -69,7 +71,7 @@ def build(src, dst):
             }
             val = json.dumps(p, ensure_ascii=False)
         elif name == "oumia.version":
-            val = "Oumia-codemax2-3B-LongCtx"
+            val = os.environ.get("OUMIA_VERSION", "Oumia-codemax2-3B-LongCtx")
         writer.add_key_value(name, val, vt, sub_type=st)
 
     writer.add_key_value(ARCH + ".context_length", LONG_CTX, GGUFValueType.UINT32)
